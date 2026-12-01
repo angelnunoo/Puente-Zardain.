@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Puente de Zardaín - Carta</title>
+    <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Puente de Zardaín</h1>
+            <div class="subtitle">Carta</div>
+            <div class="tagline">Cocina tradicional · Producto de calidad</div>
+        </header>
+
+        <section class="most-ordered">
+            <!-- Las recomendaciones se cargan dinámicamente según la categoría -->
+        </section>
+
+        <div class="categories">
+            <button class="category-btn active" data-category="raciones" aria-controls="raciones" onclick="showCategory('raciones')">Raciones</button>
+            <button class="category-btn" data-category="hamburguesas" aria-controls="hamburguesas" onclick="showCategory('hamburguesas')">Hamburguesas</button>
+            <button class="category-btn" data-category="bocadillos" aria-controls="bocadillos" onclick="showCategory('bocadillos')">Bocadillos</button>
+            <button class="category-btn" data-category="tostas" aria-controls="tostas" onclick="showCategory('tostas')">Tostas</button>
+            <button class="category-btn" data-category="sandwiches" aria-controls="sandwiches" onclick="showCategory('sandwiches')">Sándwiches</button>
+            <button class="category-btn" data-category="ensaladas" aria-controls="ensaladas" onclick="showCategory('ensaladas')">Ensaladas</button>
+            <button class="category-btn" data-category="combinados" aria-controls="combinados" onclick="showCategory('combinados')">Combinados</button>
+            <button class="category-btn" data-category="bebidas" aria-controls="bebidas" onclick="showCategory('bebidas')">Bebidas</button>
+        </div>
+
+        <main>
+            <section id="raciones" class="category-section active" role="region">
+                <h2 class="category-title">Raciones</h2>
+                
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Braviolis</div>
+                        <div class="item-price">7,50 €</div>
+                    </div>
+                    <div class="item-description">Pasta fresca rellena</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Huevos rotos con jamón o morcilla</div>
+                        <div class="item-price">10,00 €</div>
+                    </div>
+                    <div class="item-description">Patatas caseras</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Huevos rotos con gulas</div>
+                        <div class="item-price">10,50 €</div>
+                    </div>
+                    <div class="item-description">Patatas caseras</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Patatas CheeseBacon</div>
+                        <div class="item-price">9,00 €</div>
+                    </div>
+                    <div class="item-description">Con queso fundido y bacon</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Queso frito con mermelada</div>
+                        <div class="item-price">9,50 €</div>
+                    </div>
+                    <div class="item-description">8 unidades</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Oreja a la plancha</div>
+                        <div class="item-price">10,00 €</div>
+                    </div>
+                    <div class="item-description">Con salsa brava</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Callos<span class="dietary-icon">🌶️</span></div>
+                        <div class="item-price">10,00 €</div>
+                    </div>
+                    <div class="item-description">Receta tradicional</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Tiras de pollo con ali‑oli de chocolate</div>
+                        <div class="item-price">9,50 €</div>
+                    </div>
+                    <div class="item-description">El ali-oli puede ser el normal o el de chocolate</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Croquetas de jamón</div>
+                        <div class="item-price">9,00 €</div>
+                    </div>
+                    <div class="item-description">8 unidades</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Morcilla</div>
+                        <div class="item-price">8,50 €</div>
+                    </div>
+                    <div class="item-description">De la casa</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Alitas de pollo</div>
+                        <div class="item-price">9,00 €</div>
+                    </div>
+                    <div class="item-description">6 unidades</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Rulo de cabra con cebolla caramelizada<span class="dietary-icon">🌱</span></div>
+                        <div class="item-price">10,00 €</div>
+                    </div>
+                    <div class="item-description">Para 2 personas</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Gambas al ajillo<span class="dietary-icon">🌶️</span></div>
+                        <div class="item-price">11,00 €</div>
+                    </div>
+                    <div class="item-description">Con pan para mojar</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Calamares rebozados</div>
+                        <div class="item-price">12,50 €</div>
+                    </div>
+                    <div class="item-description">Con ali‑oli</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Cazón adobado con ali‑oli</div>
+                        <div class="item-price">10,50 €</div>
+                    </div>
+                    <div class="item-description">Adobado al estilo andaluz</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Sepia a la plancha</div>
+                        <div class="item-price">13,00 €</div>
+                    </div>
+                    <div class="item-description">Con guarnición</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Lacón a feira</div>
+                        <div class="item-price">9,50 €</div>
+                    </div>
+                    <div class="item-description">Lacon exquisito</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Jamón ibérico</div>
+                        <div class="item-price">19,00 €</div>
+                    </div>
+                    <div class="item-description">Cortado a cuchillo</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Gambón a la plancha</div>
+                        <div class="item-price">14,50 €</div>
+                    </div>
+                    <div class="item-description">una racion para 2</div>
+                </div>
+            </section>
+
+            <section id="hamburguesas" class="category-section" role="region">
+                <h2 class="category-title">Hamburguesas</h2>
+                
+                <div class="note">Todas las hamburguesas pueden ser de pollo empanado</div>
+                
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Hamburguesa normal</div>
+                        <div class="item-price">5,50 €</div>
+                    </div>
+                    <div class="item-description">Carne, queso, lechuga, tomate y mahonesa</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Hamburguesa especial</div>
+                        <div class="item-price">6,50 €</div>
+                    </div>
+                    <div class="item-description">Carne, queso, bacon, huevo, lechuga, tomate y mahonesa</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Hamburguesa Lolillo</div>
+                        <div class="item-price">7,00 €</div>
+                    </div>
+                    <div class="item-description">Carne, queso, bacon, champiñones, lechuga, tomate y mahonesa</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Hamburguesa Zardaín</div>
+                        <div class="item-price">7,50 €</div>
+                    </div>
+                    <div class="item-description">Carne, rulo de cabra, bacon, lechuga, tomate y mahonesa</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Hamburguesa Chispa</div>
+                        <div class="item-price">8,00 €</div>
+                    </div>
+                    <div class="item-description">Carne ternera aliñada, rulo de cabra, cebolla caramelizada, lechuga, tomate, brava y ali-oli</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Hamburguesa Chispón</div>
+                        <div class="item-price">9,50 €</div>
+                    </div>
+                    <div class="item-description">Mismos ingredientes que la chispa pero con 220 gramos de carne</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Hamburguesa vegetariana<span class="dietary-icon">🌱</span></div>
+                        <div class="item-price">8,50 €</div>
+                    </div>
+                    <div class="item-description">Carne de Heura, queso, lechuga, tomate y mahonesa</div>
+                </div>
+            </section>
+
+            <section id="bocadillos" class="category-section" role="region">
+                <h2 class="category-title">Bocadillos y montados</h2>
+                
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Pepito de ternera</div>
+                        <div class="item-price"> 6,00 €</div>
+                    </div>
+                    <div class="item-description"> Bocadillo</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Bacon especial</div>
+                        <div class="item-price">4,50 € / 6,00 €</div>
+                    </div>
+                    <div class="item-description">Montado / Bocadillo</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Oreja con salsa brava</div>
+                        <div class="item-price">4,50 € / 6,00 €</div>
+                    </div>
+                    <div class="item-description">Montado / Bocadillo</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Jamón ibérico</div>
+                        <div class="item-price">5,00 € / 6,50 €</div>
+                    </div>
+                    <div class="item-description">Montado / Bocadillo</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Calamares con ali‑oli</div>
+                        <div class="item-price">5,50 € / 7,00 €</div>
+                    </div>
+                    <div class="item-description">Montado / Bocadillo</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Pollo, lechuga y mayonesa</div>
+                        <div class="item-price">4,00 € / 5,00 €</div>
+                    </div>
+                    <div class="item-description">Montado / Bocadillo</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Tortilla de Patata o francesa</div>
+                        <div class="item-price">3,50 € / 4,50 €</div>
+                    </div>
+                    <div class="item-description">Montado / Bocadillo</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Morcilla</div>
+                        <div class="item-price">3,50 € / 4,50 €</div>
+                    </div>
+                    <div class="item-description">Montado / Bocadillo</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Picadillo de chorizo</div>
+                        <div class="item-price">3,50 € / 4,50 €</div>
+                    </div>
+                    <div class="item-description">Montado / Bocadillo</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Lomo</div>
+                        <div class="item-price">4,00 € / 5,00 €</div>
+                    </div>
+                    <div class="item-description">Montado / Bocadillo</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Atún, tomate y mayonesa</div>
+                        <div class="item-price">3,50 € / 4,50 €</div>
+                    </div>
+                    <div class="item-description">Montado / Bocadillo</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Serranito andaluz</div>
+                        <div class="item-price"> 8,00 €</div>
+                    </div>
+                    <div class="item-description">Bocadillo</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Piripi sevillano</div>
+                        <div class="item-price">6,00 €</div>
+                    </div>
+                    <div class="item-description">Bocadillo</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Campero malagueño</div>
+                        <div class="item-price">6,00 €</div>
+                    </div>
+                    <div class="item-description">Bocadillo</div>
+                </div>
+            </section>
+
+            <section id="tostas" class="category-section" role="region">
+                <h2 class="category-title">Tostas</h2>
+                
+                <div class="note">Todas las tostas a 7,00 €</div>
+                
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Jamón ibérico y salmorejo</div>
+                        <div class="item-price">7,00 €</div>
+                    </div>
+                    <div class="item-description">Pan tostado crujiente</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Salmón, ali‑oli y tomate natural</div>
+                        <div class="item-price">7,00 €</div>
+                    </div>
+                    <div class="item-description">Salmón ahumado</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Salmón, philadelphia y pepinillos</div>
+                        <div class="item-price">7,00 €</div>
+                    </div>
+                    <div class="item-description">Fresca y cremosa</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Gulas, gambas y ali‑oli</div>
+                        <div class="item-price">7,00 €</div>
+                    </div>
+                    <div class="item-description">Mar y montaña</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Mousse, rulo de cabra y cebolla caramelizada</div>
+                        <div class="item-price">7,00 €</div>
+                    </div>
+                    <div class="item-description">Dulce y salado</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Espárragos trigueros, queso y jamón ibérico</div>
+                        <div class="item-price">7,00 €</div>
+                    </div>
+                    <div class="item-description">Tempura de espárragos</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Solomillo de cerdo y torta del Casar</div>
+                        <div class="item-price">7,00 €</div>
+                    </div>
+                    <div class="item-description">Solomillo tierno</div>
+                </div>
+            </section>
+
+            <section id="sandwiches" class="category-section" role="region">
+                <h2 class="category-title">Sándwiches</h2>
+                
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Sándwich mixto</div>
+                        <div class="item-price">3,50 €</div>
+                    </div>
+                    <div class="item-description">Jamón york y queso</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Sándwich mixto con huevo</div>
+                        <div class="item-price">4,50 €</div>
+                    </div>
+                    <div class="item-description">Jamón york, queso y huevo</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Sándwich Zardaín de pollo</div>
+                        <div class="item-price">7,00 €</div>
+                    </div>
+                    <div class="item-description">Pollo, queso, bacon, lechuga, tomate y mayonesa</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Sándwich Zardaín de salmón</div>
+                        <div class="item-price">8,00 €</div>
+                    </div>
+                    <div class="item-description">Salmón, queso, bacon, huevo, lechuga, tomate y mayonesa</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Sándwich vegetal<span class="dietary-icon">🌱</span></div>
+                        <div class="item-price">6,00 €</div>
+                    </div>
+                    <div class="item-description">Lechuga, tomate, espárragos, huevo y mayonesa</div>
+                </div>
+            </section>
+
+            <section id="ensaladas" class="category-section" role="region">
+                <h2 class="category-title">Ensaladas</h2>
+                
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Ensalada mixta</div>
+                        <div class="item-price">8,00 €</div>
+                    </div>
+                    <div class="item-description">Ensalada mixta</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Rulo de cabra y bacon crujiente</div>
+                        <div class="item-price">10,00 €</div>
+                    </div>
+                    <div class="item-description">Bacon super crujiente</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Ventresca con pimientos asados</div>
+                        <div class="item-price">10,00 €</div>
+                    </div>
+                    <div class="item-description">Ventresca de bonito</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Manzana y nueces con miel y mostaza</div>
+                        <div class="item-price">10,00 €</div>
+                    </div>
+                    <div class="item-description">Vinagreta de mostaza</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Tomate al Manolillo</div>
+                        <div class="item-price">7,00 €</div>
+                    </div>
+                    <div class="item-description">Tomate con aceite</div>
+                </div>
+            </section>
+
+            <section id="combinados" class="category-section" role="region">
+                <h2 class="category-title">Platos combinados</h2>
+                
+                <div class="combinado-estructura">
+                    <div class="combinado-bloque">
+                        <h3 class="combinado-titulo">Base</h3>
+                        <div class="combinado-opciones">
+                            <div class="combinado-item">Huevo a la plancha</div>
+                            <div class="combinado-item">Tortilla francesa</div>
+                        </div>
+                    </div>
+                    
+                    <div class="combinado-bloque">
+                        <h3 class="combinado-titulo">Principal</h3>
+                        <div class="combinado-opciones">
+                            <div class="combinado-item">Bacon</div>
+                            <div class="combinado-item">Lomo</div>
+                            <div class="combinado-item">Pollo</div>
+                            <div class="combinado-item">Morcilla</div>
+                            <div class="combinado-item">Calamares</div>
+                            <div class="combinado-item">Croquetas</div>
+                            <div class="combinado-item">Filete de ternera <span class="combinado-extra">+2,00 €</span></div>
+                        </div>
+                    </div>
+                    
+                    <div class="combinado-bloque">
+                        <h3 class="combinado-titulo">Acompañamiento</h3>
+                        <div class="combinado-opciones">
+                            <div class="combinado-item">Patatas fritas</div>
+                            <div class="combinado-item">Ensalada</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Precio del plato combinado</div>
+                        <div class="item-price">8,00 €</div>
+                    </div>
+                    <div class="item-description">Elige una opción de cada bloque</div>
+                </div>
+            </section>
+
+            <section id="bebidas" class="category-section" role="region">
+                <h2 class="category-title">Bebidas</h2>
+                
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Agua mineral</div>
+                        <div class="item-price">1,50 €</div>
+                    </div>
+                    <div class="item-description"></div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Refrescos</div>
+                        <div class="item-price">2,50 €</div>
+                    </div>
+                    <div class="item-description">Coca-Cola, Fanta, Sprite</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Cerveza doble</div>
+                        <div class="item-price">2,70 €</div>
+                    </div>
+                    <div class="item-description">Amstel</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Tercio</div>
+                        <div class="item-price">2,70 €</div>
+                    </div>
+                    <div class="item-description">Estrella Galicia, Mahou (algunas pueden variar)</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Vino tinto</div>
+                        <div class="item-price">2,50 €</div>
+                    </div>
+                    <div class="item-description">Rioja, Ribera</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Vino blanco</div>
+                        <div class="item-price">2,50 €</div>
+                    </div>
+                    <div class="item-description">Verdejo</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Café </div>
+                        <div class="item-price">1,50 €</div>
+                    </div>
+                    <div class="item-description">Todo tipo de café</div>
+                </div>
+
+                <div class="menu-item">
+                    <div class="item-header">
+                        <div class="item-name">Zumo natural</div>
+                        <div class="item-price">3,00 €</div>
+                    </div>
+                    <div class="item-description">Naranja, limón o tomate</div>
+                </div>
+            </section>
+        </main>
+
+        <footer>
+            <div class="footer-item">Precios con IVA incluido</div>
+            <div class="footer-item">Consulta al personal por alérgenos</div>
+            <div class="footer-item">Precios sujetos a cambios</div>
+            <div class="footer-item footer-credit">Web creada por <a class="footer-credit-link" href="https://www.instagram.com/esprova.studio/" target="_blank" rel="noopener noreferrer">Esprova Studio</a></div>
+        </footer>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
