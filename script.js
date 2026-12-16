@@ -17,10 +17,7 @@ function loadOptionalPhotos() {
     image.addEventListener("load", () => {
       image.hidden = false;
       frame.classList.add("has-photo");
-      if (frame.dataset.photoFrame === "dining-room") {
-        frame.parentElement.querySelector('[data-photo-credit="available"]').hidden = false;
-        frame.parentElement.querySelector('[data-photo-credit="pending"]').hidden = true;
-      } else {
+      if (frame.dataset.photoFrame !== "dining-room") {
         frame.querySelector("[data-illustration-label]").hidden = true;
         frame.querySelector("[data-photo-label]").hidden = false;
       }
