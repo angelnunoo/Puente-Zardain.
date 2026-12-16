@@ -69,6 +69,7 @@ function setupScrollEffects() {
   const fab = document.querySelector(".call-fab");
   const sections = Array.from(document.querySelectorAll("main section[id]"));
   const links = Array.from(document.querySelectorAll(".site-header nav a"));
+  const layers = Array.from(document.querySelectorAll("[data-depth]"));
   let pending = false;
 
   const update = () => {
@@ -84,6 +85,19 @@ function setupScrollEffects() {
 
     if (reducedMotion.matches) heroPhoto.style.removeProperty("--parallax");
     else if (y < hero.offsetHeight * 1.5) heroPhoto.style.setProperty("--parallax", `${y * 0.22}px`);
+
+    // Capas con profundidad: se mueven según la distancia de su contenedor al centro.
+    if (reducedMotion.matches) {
+      layers.forEach((layer) => layer.style.removeProperty("--shift"));
+    } else if (!root.classList.contains("motion-paused")) {
+      const middle = window.innerHeight / 2;
+      layers.forEach((layer) => {
+        const box = layer.parentElement.getBoundingClientRect();
+        if (box.bottom < 0 || box.top > window.innerHeight) return;
+        const offset = box.top + box.height / 2 - middle;
+        layer.style.setProperty("--shift", `${Math.round(offset * Number(layer.dataset.depth))}px`);
+      });
+    }
 
     fab.classList.toggle("is-tucked", y < hero.offsetHeight * 0.5);
 
@@ -122,7 +136,7 @@ function setupReveal() {
       target.classList.add("is-visible");
       // Al terminar se retiran las clases para no interferir con los efectos hover.
       if (target.classList.contains("reveal-armed")) {
-        window.setTimeout(() => target.classList.remove("reveal-armed", "is-visible"), 900);
+        window.setTimeout(() => target.classList.remove("reveal-armed", "is-visible"), 1400);
       }
     });
   }, { threshold: 0.12 });
@@ -153,13 +167,17 @@ function setupSunday() {
 }
 
 function setupMotionToggle() {
-  const button = document.querySelector(".motion-toggle");
-  button.addEventListener("click", () => {
-    const paused = document.documentElement.classList.toggle("motion-paused");
-    const label = paused ? "Reanudar animaciones" : "Pausar animaciones";
-    button.setAttribute("aria-pressed", String(paused));
-    button.setAttribute("aria-label", label);
-    button.title = label;
+  const buttons = document.querySelectorAll(".motion-toggle");
+  buttons.forEach((button) => {
+    button.addEventListener("click", () => {
+      const paused = document.documentElement.classList.toggle("motion-paused");
+      const label = paused ? "Reanudar animaciones" : "Pausar animaciones";
+      buttons.forEach((item) => {
+        item.setAttribute("aria-pressed", String(paused));
+        item.setAttribute("aria-label", label);
+        item.title = label;
+      });
+    });
   });
 }
 
