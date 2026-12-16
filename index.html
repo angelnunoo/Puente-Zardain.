@@ -1,7 +1,6 @@
 <!doctype html>
 <html lang="es">
 <head>
-  
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Puente de Zardaín, bar restaurante de cocina casera en Arroyomolinos. Menú diario y cocido los domingos.">
@@ -12,67 +11,149 @@
   <script src="script.js" defer></script>
 </head>
 <body>
+  <a class="skip-link" href="#contenido">Saltar al contenido</a>
+  <div class="scroll-progress" aria-hidden="true"></div>
+
   <header class="site-header">
-    <a class="brand" href="#inicio">Puente de Zardaín<span aria-hidden="true"></span></a>
-    <nav aria-label="Navegación principal">
-      <a href="#el-bar">El bar</a>
-      <a href="#menu-cocido">Menú y cocido</a>
-      <a href="#ubicacion">Dónde estamos</a>
-    </nav>
+    <div class="header-inner">
+      <a class="brand" href="#inicio">
+        <span class="brand-mark" aria-hidden="true"><img src="puenta.png" alt="" width="42" height="42"></span>
+        <span class="brand-name">Puente de Zardaín</span>
+      </a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="main-nav" aria-label="Menú de navegación">
+        <span></span><span></span><span></span>
+      </button>
+      <nav id="main-nav" aria-label="Navegación principal">
+        <a href="#el-bar">El bar</a>
+        <a href="#menu-cocido">Menú y cocido</a>
+        <a href="#opiniones">Opiniones</a>
+        <a href="#ubicacion">Dónde estamos</a>
+      </nav>
+    </div>
   </header>
 
-  <main>
+  <main id="contenido">
     <section class="hero" id="inicio">
-      <div class="hero-copy">
-        <p class="eyebrow eyebrow-amber">Bar restaurante · Arroyomolinos</p>
-        <h1>Puente de<br>Zardaín</h1>
-        <p class="hero-subtitle">Menú diario de cocina casera y cocido los domingos</p>
-        <div class="hero-actions">
-          <a class="button button-amber" href="#menu-cocido">Menú y cocido</a>
-          <a class="button button-outline" href="#ubicacion">Dónde estamos</a>
-        </div>
-      </div>
-
       <figure class="hero-figure">
         <div class="hero-photo-frame" data-photo-frame="dining-room">
-          <div class="hero-photo-placeholder">
+          <div class="hero-photo-placeholder" aria-hidden="true">
             <span class="placeholder-kicker">Arroyomolinos · Madrid</span>
             <span class="placeholder-name">El comedor<br>de Puente de Zardaín</span>
             <span class="placeholder-detail">Cocina casera, cerca de casa</span>
           </div>
-          <img class="optional-photo" data-photo-sources="puente-zardain.png|puente-zardain.jpg" alt="Comedor de Puente de Zardaín" hidden>
+          <img class="optional-photo" data-photo-sources="puente-zardain.png|puente-zardain.jpg" alt="Comedor de Puente de Zardaín" width="864" height="488" hidden>
         </div>
         <figcaption class="photo-credit">
           <span data-photo-credit="available" hidden>Fotografía del comedor: <a href="https://madridalacarta.com/en-madrid-restaurante/puente-de-zardain/" target="_blank" rel="noopener noreferrer">Madrid a la Carta</a>.</span>
           <span data-photo-credit="pending">La fotografía del comedor está identificada en <a href="https://madridalacarta.com/en-madrid-restaurante/puente-de-zardain/" target="_blank" rel="noopener noreferrer">Madrid a la Carta</a>; se puede añadir como puente-zardain.png.</span>
         </figcaption>
       </figure>
+
+      <div class="hero-content">
+        <div class="hero-copy">
+          <p class="eyebrow eyebrow-amber">Bar restaurante · Arroyomolinos</p>
+          <h1><span class="title-line"><span>Puente de</span></span> <span class="title-line"><span><em>Zardaín</em></span></span></h1>
+          <p class="hero-subtitle">Menú diario de cocina casera y cocido los domingos</p>
+          <div class="hero-actions">
+            <a class="button button-amber" href="#menu-cocido">Menú y cocido</a>
+            <a class="button button-outline" href="#ubicacion">Dónde estamos</a>
+          </div>
+          <p class="sunday-badge"><span class="badge-dot" aria-hidden="true"></span><span data-sunday-badge>Los domingos hay cocido</span></p>
+        </div>
+      </div>
+      <a class="scroll-cue" href="#el-bar" aria-label="Bajar a El bar"><span aria-hidden="true"></span></a>
     </section>
 
+    <div class="marquee">
+      <div class="marquee-window">
+        <div class="marquee-track">
+          <ul aria-label="Qué tenemos">
+            <li>Menú diario</li>
+            <li>Cocina casera</li>
+            <li>Cocido los domingos</li>
+            <li>Arroyomolinos</li>
+          </ul>
+          <ul aria-hidden="true">
+            <li>Menú diario</li>
+            <li>Cocina casera</li>
+            <li>Cocido los domingos</li>
+            <li>Arroyomolinos</li>
+          </ul>
+          <ul aria-hidden="true">
+            <li>Menú diario</li>
+            <li>Cocina casera</li>
+            <li>Cocido los domingos</li>
+            <li>Arroyomolinos</li>
+          </ul>
+          <ul aria-hidden="true">
+            <li>Menú diario</li>
+            <li>Cocina casera</li>
+            <li>Cocido los domingos</li>
+            <li>Arroyomolinos</li>
+          </ul>
+        </div>
+      </div>
+      <button class="motion-toggle" type="button" aria-pressed="false" aria-label="Pausar animaciones" title="Pausar animaciones"><span aria-hidden="true"></span></button>
+    </div>
+
     <section class="intro-section section-wrap" id="el-bar">
-      <div>
+      <div data-reveal>
         <p class="eyebrow">El bar</p>
         <h2>Cocina casera<br>en la calle del Potro</h2>
       </div>
-      <p class="intro-copy">Puente de Zardaín es un bar restaurante de Arroyomolinos. Puedes acercarte a tomar algo, sentarte a comer el menú del día o venir el domingo a por un cocido.</p>
+      <p class="intro-copy" data-reveal>Puente de Zardaín es un bar restaurante de Arroyomolinos. Puedes acercarte a tomar algo, sentarte a comer el menú del día o venir el domingo a por un cocido.</p>
+
+      <div class="bridge" data-draw aria-hidden="true">
+        <svg viewBox="0 400 1244 520" focusable="false">
+          <g class="bridge-lines" transform="translate(0 0)">
+            <path pathLength="1" d="M233 537 L597 437 H662 L1015 537 H1111 V600 C1085 600 1067 615 1067 645 V785 H1093 V840 H895 V785 H915 C900 640 780 525 623 525 C466 525 340 640 321 785 H345 V840 H148 V785 H178 V645 C178 615 160 600 133 600 V537 Z"></path>
+            <path pathLength="1" class="bridge-detail" d="M292 785 C310 615 450 494 623 494 C796 494 936 615 952 785"></path>
+            <path pathLength="1" class="bridge-detail" d="M350 660 L320 640 M410 588 L388 560 M495 540 L482 508 M623 525 V494 M750 540 L764 508 M835 588 L858 560 M895 660 L924 640"></path>
+          </g>
+          <g class="water">
+            <path d="M40 868 q40 -16 80 0 t80 0 t80 0 t80 0 t80 0 t80 0 t80 0 t80 0 t80 0 t80 0 t80 0 t80 0 t80 0 t80 0"></path>
+            <path d="M120 902 q40 -14 80 0 t80 0 t80 0 t80 0 t80 0 t80 0 t80 0 t80 0 t80 0 t80 0 t80 0 t80 0"></path>
+          </g>
+        </svg>
+      </div>
     </section>
 
     <section class="offer-section" id="menu-cocido">
       <div class="section-wrap">
-        <div class="section-heading">
+        <div class="section-heading" data-reveal>
           <p class="eyebrow">Qué tenemos</p>
           <h2>Menú diario y cocido</h2>
         </div>
         <div class="offer-grid">
-          <article class="daily-card">
-            <h3>Menú diario</h3>
-            <p>Si vienes a comer, pregunta en el local qué platos hay ese día.</p>
+          <article class="daily-card card" data-reveal>
+            <svg class="plate-art" viewBox="0 0 160 100" aria-hidden="true" focusable="false">
+              <circle cx="80" cy="50" r="40"></circle>
+              <circle cx="80" cy="50" r="27"></circle>
+              <path d="M18 14 V34 Q18 44 26 44 Q34 44 34 34 V14 M26 14 V90"></path>
+              <path d="M140 90 V12 Q128 24 130 54 H140"></path>
+            </svg>
+            <div>
+              <h3>Menú diario</h3>
+              <p>Si vienes a comer, pregunta en el local qué platos hay ese día.</p>
+            </div>
           </article>
-          <article class="cocido-card">
+          <article class="cocido-card card" data-reveal>
             <div class="cocido-copy">
               <p class="eyebrow eyebrow-amber">Los domingos</p>
               <h3>Cocido</h3>
               <p>El domingo servimos cocido en Puente de Zardaín.</p>
+              <div class="countdown">
+                <p class="countdown-text" data-countdown>Los domingos hay cocido</p>
+                <ol class="week" aria-hidden="true">
+                  <li data-day="1">L</li>
+                  <li data-day="2">M</li>
+                  <li data-day="3">X</li>
+                  <li data-day="4">J</li>
+                  <li data-day="5">V</li>
+                  <li data-day="6">S</li>
+                  <li data-day="0" class="is-sunday">D</li>
+                </ol>
+              </div>
             </div>
             <figure class="cocido-figure" data-photo-frame="cocido">
               <div class="cocido-placeholder" aria-hidden="true">
@@ -80,20 +161,29 @@
                 <strong>Un cocido<br>en la mesa</strong>
                 <span class="bowl-mark"></span>
               </div>
-              <img class="optional-photo" data-photo-sources="cocido.png|cocido.jpg" alt="Imagen ilustrativa de un cocido" hidden>
+              <img class="optional-photo" data-photo-sources="cocido.png|cocido.jpg" alt="Imagen ilustrativa de un cocido" width="1152" height="768" hidden>
+              <svg class="steam steam-bowl" viewBox="0 0 100 120" aria-hidden="true" focusable="false">
+                <path d="M25 115 C5 90 45 75 25 50 C10 32 35 22 28 5"></path>
+                <path d="M52 115 C32 88 72 72 52 48 C35 28 62 20 54 2"></path>
+                <path d="M78 115 C58 92 98 78 78 55 C64 38 86 28 80 12"></path>
+              </svg>
+              <svg class="steam steam-plate" viewBox="0 0 100 120" aria-hidden="true" focusable="false">
+                <path d="M30 115 C10 90 50 75 30 50 C15 32 40 22 33 5"></path>
+                <path d="M68 115 C48 88 88 72 68 48 C51 28 78 20 70 2"></path>
+              </svg>
               <figcaption class="illustrative-label" data-illustration-label>Ilustración decorativa</figcaption>
               <figcaption class="illustrative-label" data-photo-label hidden>Imagen ilustrativa</figcaption>
             </figure>
           </article>
         </div>
-        <div class="offer-actions">
+        <div class="offer-actions" data-reveal>
           <a class="button button-amber" href="carta/index.html">Ver la carta</a>
         </div>
       </div>
     </section>
 
     <section class="reviews-section section-wrap" id="opiniones" aria-labelledby="reviews-title">
-      <div class="section-heading">
+      <div class="section-heading" data-reveal>
         <p class="eyebrow">Google Maps</p>
         <h2 id="reviews-title">Opiniones de quienes nos visitan</h2>
         <p>Consulta las reseñas de Google directamente en esta página.</p>
@@ -105,7 +195,7 @@
     </section>
 
     <section class="location-section section-wrap" id="ubicacion">
-      <div class="location-card">
+      <div class="location-card card" data-reveal>
         <div class="location-details">
           <p class="eyebrow">Arroyomolinos · Madrid</p>
           <h2>Ven a vernos</h2>
@@ -131,13 +221,19 @@
             </div>
           </div>
         </div>
-        <div class="address-art" aria-label="Calle del Potro, 3, Arroyomolinos">
-          <span class="address-art-small">Calle del</span>
-          <strong>Potro</strong>
-          <span>Arroyomolinos</span>
-          <span class="address-number">3</span>
+        <div class="address-art" role="img" aria-label="Calle del Potro, 3, Arroyomolinos">
+          <div class="pin" aria-hidden="true">
+            <span class="pin-pulse"></span>
+            <svg viewBox="0 0 24 32" focusable="false"><path d="M12 31C12 31 2 19 2 11.5a10 10 0 0 1 20 0C22 19 12 31 12 31Z"></path><circle cx="12" cy="11.5" r="3.8"></circle></svg>
+          </div>
+          <div class="street-sign">
+            <span class="address-art-small">Calle del</span>
+            <strong>Potro</strong>
+            <span class="address-town">Arroyomolinos</span>
+            <span class="address-number">3</span>
+          </div>
+          <div class="address-plaque" aria-hidden="true">Calle del Potro · 3 · Arroyomolinos</div>
         </div>
-        <div class="address-plaque" aria-hidden="true">Calle del Potro · 3 · Arroyomolinos</div>
       </div>
     </section>
   </main>
@@ -146,6 +242,11 @@
     <p>Propuesta de Esprova Studio · Demo no oficial</p>
     <a href="https://www.instagram.com/esprova.studio/" target="_blank" rel="noopener noreferrer">Esprova Studio <span aria-hidden="true">↗</span></a>
   </footer>
+
+  <a class="call-fab" href="tel:+34916095363" aria-label="Llamar al local: 916 09 53 63">
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.6 21 3 13.4 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z" fill="currentColor"></path></svg>
+    Llamar
+  </a>
 
   <a class="esprova-credit" href="https://www.instagram.com/esprova.studio/" target="_blank" rel="noopener noreferrer" aria-label="Esprova Studio en Instagram" title="Esprova Studio">
     <span aria-hidden="true">✳</span> esprova<span class="esprova-credit-dot">.</span>

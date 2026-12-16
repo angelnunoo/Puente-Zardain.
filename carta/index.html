@@ -3,35 +3,59 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#4a281e">
     <title>Puente de Zardaín - Carta</title>
     <link rel="icon" type="image/svg+xml" href="../favicon.svg">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
+    <div class="scroll-progress" aria-hidden="true"></div>
     <div class="container">
-        <header>
+        <header class="hero">
             <h1>Puente de Zardaín</h1>
             <div class="subtitle">Carta</div>
             <div class="tagline">Cocina tradicional · Producto de calidad</div>
+            <span class="hero-sun" aria-hidden="true"></span>
+            <svg class="hero-scene" viewBox="0 0 440 140" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                <path class="bridge-body" d="M0 62Q220 22 440 62V140H400C400 80 310 80 310 140H285C285 62 155 62 155 140H130C130 80 40 80 40 140H0Z"/>
+                <path class="bridge-line" pathLength="1" d="M0 56Q220 16 440 56"/>
+                <path class="bridge-line" pathLength="1" d="M40 140C40 80 130 80 130 140M155 140C155 62 285 62 285 140M310 140C310 80 400 80 400 140"/>
+                <path class="wave wave-back" d="M-80 122 q20 -7 40 0 t40 0 q20 -7 40 0 t40 0 q20 -7 40 0 t40 0 q20 -7 40 0 t40 0 q20 -7 40 0 t40 0 q20 -7 40 0 t40 0 q20 -7 40 0 t40 0 q20 -7 40 0 t40 0 q20 -7 40 0 t40 0"/>
+                <path class="wave wave-front" d="M-80 133 q20 -7 40 0 t40 0 q20 -7 40 0 t40 0 q20 -7 40 0 t40 0 q20 -7 40 0 t40 0 q20 -7 40 0 t40 0 q20 -7 40 0 t40 0 q20 -7 40 0 t40 0 q20 -7 40 0 t40 0 q20 -7 40 0 t40 0"/>
+            </svg>
         </header>
 
-        <section class="most-ordered">
-            <!-- Las recomendaciones se cargan dinámicamente según la categoría -->
-        </section>
-
-        <div class="categories">
-            <button class="category-btn active" data-category="raciones" aria-controls="raciones" onclick="showCategory('raciones')">Raciones</button>
-            <button class="category-btn" data-category="hamburguesas" aria-controls="hamburguesas" onclick="showCategory('hamburguesas')">Hamburguesas</button>
-            <button class="category-btn" data-category="bocadillos" aria-controls="bocadillos" onclick="showCategory('bocadillos')">Bocadillos</button>
-            <button class="category-btn" data-category="tostas" aria-controls="tostas" onclick="showCategory('tostas')">Tostas</button>
-            <button class="category-btn" data-category="sandwiches" aria-controls="sandwiches" onclick="showCategory('sandwiches')">Sándwiches</button>
-            <button class="category-btn" data-category="ensaladas" aria-controls="ensaladas" onclick="showCategory('ensaladas')">Ensaladas</button>
-            <button class="category-btn" data-category="combinados" aria-controls="combinados" onclick="showCategory('combinados')">Combinados</button>
-            <button class="category-btn" data-category="bebidas" aria-controls="bebidas" onclick="showCategory('bebidas')">Bebidas</button>
+        <div class="bar-anchor"></div>
+        <div class="menu-bar">
+            <div class="bar-row">
+                <button type="button" class="search-toggle" aria-expanded="false" aria-controls="search-panel" hidden>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>
+                    Buscar
+                </button>
+                <nav class="categories" aria-label="Categorías de la carta">
+                    <span class="tab-indicator" aria-hidden="true"></span>
+                    <a class="category-btn" href="#raciones" data-category="raciones" aria-controls="raciones"><span class="tab-icon" aria-hidden="true">🥘</span><span class="tab-label">Raciones</span></a>
+                    <a class="category-btn" href="#hamburguesas" data-category="hamburguesas" aria-controls="hamburguesas"><span class="tab-icon" aria-hidden="true">🍔</span><span class="tab-label">Hamburguesas</span></a>
+                    <a class="category-btn" href="#bocadillos" data-category="bocadillos" aria-controls="bocadillos"><span class="tab-icon" aria-hidden="true">🥖</span><span class="tab-label">Bocadillos</span></a>
+                    <a class="category-btn" href="#tostas" data-category="tostas" aria-controls="tostas"><span class="tab-icon" aria-hidden="true">🍞</span><span class="tab-label">Tostas</span></a>
+                    <a class="category-btn" href="#sandwiches" data-category="sandwiches" aria-controls="sandwiches"><span class="tab-icon" aria-hidden="true">🥪</span><span class="tab-label">Sándwiches</span></a>
+                    <a class="category-btn" href="#ensaladas" data-category="ensaladas" aria-controls="ensaladas"><span class="tab-icon" aria-hidden="true">🥗</span><span class="tab-label">Ensaladas</span></a>
+                    <a class="category-btn" href="#combinados" data-category="combinados" aria-controls="combinados"><span class="tab-icon" aria-hidden="true">🍳</span><span class="tab-label">Combinados</span></a>
+                    <a class="category-btn" href="#bebidas" data-category="bebidas" aria-controls="bebidas"><span class="tab-icon" aria-hidden="true">🍷</span><span class="tab-label">Bebidas</span></a>
+                </nav>
+            </div>
+            <div class="search-panel" id="search-panel" role="search" hidden>
+                <label class="sr-only" for="dish-search">Buscar en la carta</label>
+                <input type="search" id="dish-search" placeholder="Buscar en la carta" autocomplete="off" enterkeyhint="search">
+                <button type="button" class="search-close" aria-label="Cerrar búsqueda">×</button>
+            </div>
+            <p class="search-status" role="status"></p>
         </div>
 
+        <section class="most-ordered" hidden></section>
+
         <main>
-            <section id="raciones" class="category-section active" role="region">
+            <section id="raciones" class="category-section active">
                 <h2 class="category-title">Raciones</h2>
                 
                 <div class="menu-item">
@@ -187,7 +211,7 @@
                 </div>
             </section>
 
-            <section id="hamburguesas" class="category-section" role="region">
+            <section id="hamburguesas" class="category-section">
                 <h2 class="category-title">Hamburguesas</h2>
                 
                 <div class="note">Todas las hamburguesas pueden ser de pollo empanado</div>
@@ -249,7 +273,7 @@
                 </div>
             </section>
 
-            <section id="bocadillos" class="category-section" role="region">
+            <section id="bocadillos" class="category-section">
                 <h2 class="category-title">Bocadillos y montados</h2>
                 
                 <div class="menu-item">
@@ -365,7 +389,7 @@
                 </div>
             </section>
 
-            <section id="tostas" class="category-section" role="region">
+            <section id="tostas" class="category-section">
                 <h2 class="category-title">Tostas</h2>
                 
                 <div class="note">Todas las tostas a 7,00 €</div>
@@ -427,7 +451,7 @@
                 </div>
             </section>
 
-            <section id="sandwiches" class="category-section" role="region">
+            <section id="sandwiches" class="category-section">
                 <h2 class="category-title">Sándwiches</h2>
                 
                 <div class="menu-item">
@@ -471,7 +495,7 @@
                 </div>
             </section>
 
-            <section id="ensaladas" class="category-section" role="region">
+            <section id="ensaladas" class="category-section">
                 <h2 class="category-title">Ensaladas</h2>
                 
                 <div class="menu-item">
@@ -515,7 +539,7 @@
                 </div>
             </section>
 
-            <section id="combinados" class="category-section" role="region">
+            <section id="combinados" class="category-section">
                 <h2 class="category-title">Platos combinados</h2>
                 
                 <div class="combinado-estructura">
@@ -558,7 +582,7 @@
                 </div>
             </section>
 
-            <section id="bebidas" class="category-section" role="region">
+            <section id="bebidas" class="category-section">
                 <h2 class="category-title">Bebidas</h2>
                 
                 <div class="menu-item">
@@ -625,6 +649,7 @@
                     <div class="item-description">Naranja, limón o tomate</div>
                 </div>
             </section>
+            <p class="search-empty" hidden>No hay platos que coincidan con tu búsqueda.</p>
         </main>
 
         <footer>
@@ -634,6 +659,8 @@
             <div class="footer-item footer-credit">Web creada por <a class="footer-credit-link" href="https://www.instagram.com/esprova.studio/" target="_blank" rel="noopener noreferrer">Esprova Studio</a></div>
         </footer>
     </div>
+
+    <button type="button" class="to-top" aria-label="Volver arriba">↑</button>
 
     <script src="script.js"></script>
 </body>
