@@ -461,7 +461,7 @@ section[id] { scroll-margin-top: 64px; }
 .bridge.is-armed.is-visible .water { opacity: 1; }
 
 .intro-section h2 em { color: var(--brick); font-weight: 400; }
-.moments { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin: 16px 0 0; padding: 0; list-style: none; }
+.moments { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin: 16px 0 0; padding: 0; list-style: none; }
 .moment { display: flex; height: 100%; flex-direction: column; align-items: flex-start; gap: 10px; padding: 30px; background: var(--paper); text-decoration: none; box-shadow: 0 12px 30px #33201812; }
 .moment svg { width: 84px; height: 84px; overflow: visible; fill: none; stroke: var(--brick); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 .moment-title { font-family: var(--serif); font-size: 28px; line-height: 1.15; }
