@@ -1,19 +1,17 @@
+import { Public } from '../common/decorators/auth.decorators';
+import { parseDate } from '../common/utils';
 import { 
   Controller, 
   Get, 
   Query, 
-  UseGuards, 
   Param,
   BadRequestException
 } from '@nestjs/common';
 import { AnalyticsService } from './analytics.service';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/guards/roles.decorator';
-import { Role, ReportPeriod } from '../../../../shared/enums';
+import { Role, ReportPeriod } from '../common/enums';
 
 @Controller('analytics')
-@UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(Role.ADMIN)
 export class AnalyticsController {
   constructor(private readonly analyticsService: AnalyticsService) {}
@@ -23,8 +21,8 @@ export class AnalyticsController {
     @Query('startDate') startDate?: string,
     @Query('endDate') endDate?: string
   ) {
-    const start = startDate ? new Date(startDate) : undefined;
-    const end = endDate ? new Date(endDate) : undefined;
+    const start = parseDate(startDate);
+    const end = parseDate(endDate);
     return this.analyticsService.getDashboardMetrics(start, end);
   }
 
@@ -34,13 +32,14 @@ export class AnalyticsController {
     @Query('startDate') startDate?: string,
     @Query('endDate') endDate?: string
   ) {
+    period = period.toUpperCase();
     const validPeriod = Object.values(ReportPeriod).includes(period as ReportPeriod);
     if (!validPeriod) {
       throw new BadRequestException('Invalid period. Use: DAILY, WEEKLY, MONTHLY, YEARLY');
     }
 
-    const start = startDate ? new Date(startDate) : undefined;
-    const end = endDate ? new Date(endDate) : undefined;
+    const start = parseDate(startDate);
+    const end = parseDate(endDate);
     return this.analyticsService.getSalesReport(period as ReportPeriod, start, end);
   }
 
@@ -49,8 +48,8 @@ export class AnalyticsController {
     @Query('startDate') startDate?: string,
     @Query('endDate') endDate?: string
   ) {
-    const start = startDate ? new Date(startDate) : undefined;
-    const end = endDate ? new Date(endDate) : undefined;
+    const start = parseDate(startDate);
+    const end = parseDate(endDate);
     return this.analyticsService.getCustomerAnalytics(start, end);
   }
 
@@ -59,8 +58,8 @@ export class AnalyticsController {
     @Query('startDate') startDate?: string,
     @Query('endDate') endDate?: string
   ) {
-    const start = startDate ? new Date(startDate) : undefined;
-    const end = endDate ? new Date(endDate) : undefined;
+    const start = parseDate(startDate);
+    const end = parseDate(endDate);
     return this.analyticsService.getProductAnalytics(start, end);
   }
 
@@ -69,8 +68,8 @@ export class AnalyticsController {
     @Query('startDate') startDate?: string,
     @Query('endDate') endDate?: string
   ) {
-    const start = startDate ? new Date(startDate) : undefined;
-    const end = endDate ? new Date(endDate) : undefined;
+    const start = parseDate(startDate);
+    const end = parseDate(endDate);
     return this.analyticsService.getFinancialAnalytics(start, end);
   }
 
@@ -86,8 +85,8 @@ export class AnalyticsController {
       throw new BadRequestException('Invalid report type');
     }
 
-    const start = startDate ? new Date(startDate) : undefined;
-    const end = endDate ? new Date(endDate) : undefined;
+    const start = parseDate(startDate);
+    const end = parseDate(endDate);
 
     let data;
     switch (type) {
@@ -114,6 +113,7 @@ export class AnalyticsController {
     };
   }
 
+  @Public()
   @Get('activity-signals')
   async getActivitySignals() {
     const now = new Date();
@@ -121,7 +121,7 @@ export class AnalyticsController {
     const currentDay = now.getDay();
     
     // Lógica para generar señales de actividad real
-    const signals = [];
+    const signals: Array<{ id: string; type: string; message: string; icon: string; timestamp: string }> = [];
     
     // Determinar si es hora pico
     const isPeakHour = (currentHour >= 13 && currentHour <= 15) || (currentHour >= 20 && currentHour <= 22);
@@ -214,62 +214,9 @@ export class AnalyticsController {
     return signals;
   }
 
+  @Public()
   @Get('popular-products')
-  async getPopularProducts() {
-    // Simular productos populares basados en datos del restaurante
-    const popularProducts = [
-      {
-        id: '1',
-        name: 'Hamburguesa Clásica',
-        price: 12.50,
-        image: '/images/burger-classic.jpg',
-        ordersCount: 245,
-        category: 'Hamburguesas',
-        tags: ['popular', 'clasico'],
-        available: true
-      },
-      {
-        id: '2',
-        name: 'Patatas Fritas',
-        price: 4.50,
-        image: '/images/fries.jpg',
-        ordersCount: 189,
-        category: 'Acompañamientos',
-        tags: ['popular'],
-        available: true
-      },
-      {
-        id: '3',
-        name: 'Hamburguesa con Queso',
-        price: 13.50,
-        image: '/images/burger-cheese.jpg',
-        ordersCount: 167,
-        category: 'Hamburguesas',
-        tags: ['popular'],
-        available: true
-      },
-      {
-        id: '4',
-        name: 'Refresco Grande',
-        price: 3.00,
-        image: '/images/soda.jpg',
-        ordersCount: 142,
-        category: 'Bebidas',
-        tags: [],
-        available: true
-      },
-      {
-        id: '5',
-        name: 'Nuggets de Pollo',
-        price: 8.50,
-        image: '/images/nuggets.jpg',
-        ordersCount: 128,
-        category: 'Acompañamientos',
-        tags: ['nuevo'],
-        available: true
-      }
-    ];
-
-    return popularProducts.slice(0, 5); // Máximo 5 productos
+  getPopularProducts() {
+    return this.analyticsService.getPopularProducts();
   }
 }

@@ -1,5 +1,3 @@
-export class AddToCartDto {
-  productId: string;
-  quantity: number;
-  customizations?: string;
-}
+import { CartItemDto } from './cart-item.dto';
+
+export class AddToCartDto extends CartItemDto {}

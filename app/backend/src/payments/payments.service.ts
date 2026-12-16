@@ -1,166 +1,151 @@
-import { BadRequestException, ForbiddenException, Injectable, InternalServerErrorException, NotFoundException, Logger } from '@nestjs/common';
+import {
+  BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException,
+  NotImplementedException, ServiceUnavailableException,
+} from '@nestjs/common';
+import Stripe from 'stripe';
 import { PrismaService } from '../prisma/prisma.service';
 import { EventBusService } from '../common/events/event-bus.service';
-import { OrderStatus, PaymentMethod, Role } from '../../../shared/enums';
-import { NotificationsService } from '../notifications/notifications.service';
+import { OrderStatus, PaymentMethod, PaymentStatus, Role } from '../common/enums';
+import { money, publicUserSelect } from '../common/utils';
 
-interface PaymentMethodConfig {
-  type: PaymentMethod;
-  enabled: boolean;
-  fee: number;
-  minAmount: number;
-  maxAmount: number;
-}
-
-interface InvoiceData {
-  orderId: string;
+interface Requester {
   userId: string;
-  customerInfo: {
-    name: string;
-    email: string;
-    phone: string;
-    address?: string;
-  };
-  items: Array<{
-    name: string;
-    quantity: number;
-    unitPrice: number;
-    total: number;
-  }>;
-  subtotal: number;
-  tax: number;
-  deliveryFee: number;
-  total: number;
-  paymentMethod: PaymentMethod;
+  role: string;
 }
 
 @Injectable()
 export class PaymentsService {
   private readonly logger = new Logger('PaymentsService');
+  private stripe?: Stripe;
 
-  // Configuración de métodos de pago
-  private readonly paymentMethods: PaymentMethodConfig[] = [
-    {
-      type: PaymentMethod.CARD,
-      enabled: true,
-      fee: 0,
-      minAmount: 1,
-      maxAmount: 10000,
-    },
-    {
-      type: PaymentMethod.CASH,
-      enabled: true,
-      fee: 0,
-      minAmount: 1,
-      maxAmount: 10000,
-    },
+  private readonly paymentMethods = [
+    { type: PaymentMethod.CARD, enabled: true, fee: 0, minAmount: 1, maxAmount: 10000 },
+    { type: PaymentMethod.CASH, enabled: true, fee: 0, minAmount: 1, maxAmount: 10000 },
   ];
 
-  constructor(
-    private readonly prisma: PrismaService, 
-    private readonly eventBus: EventBusService,
-    private readonly notificationsService: NotificationsService
-  ) {}
-
-  // ==================== MÉTODOS DE PAGO ====================
-
-  async getAvailablePaymentMethods(amount: number): Promise<PaymentMethodConfig[]> {
-    return this.paymentMethods.filter(method => 
-      method.enabled && 
-      amount >= method.minAmount && 
-      amount <= method.maxAmount
-    );
+  constructor(private readonly prisma: PrismaService, private readonly eventBus: EventBusService) {
+    const key = process.env.STRIPE_SECRET_KEY;
+    if (key) this.stripe = new Stripe(key, {} as Stripe.StripeConfig);
   }
 
-  // ==================== FACTURACIÓN ====================
+  private get client(): Stripe {
+    if (!this.stripe) throw new ServiceUnavailableException('El pago con tarjeta no está configurado');
+    return this.stripe;
+  }
 
-  async generateInvoice(orderId: string): Promise<any> {
+  async getAvailablePaymentMethods(amount: number) {
+    return this.paymentMethods.filter((m) => m.enabled && amount >= m.minAmount && amount <= m.maxAmount);
+  }
+
+  private async findPayableOrder(orderId: string, user: Requester) {
+    const order = await this.prisma.order.findUnique({ where: { id: orderId } });
+    if (!order) throw new NotFoundException('Pedido no encontrado');
+    if (order.userId !== user.userId) throw new ForbiddenException('No tienes permiso para pagar este pedido.');
+    if (order.status === OrderStatus.CANCELLED) throw new BadRequestException('El pedido está cancelado');
+    if (order.paymentStatus === PaymentStatus.SUCCEEDED) throw new BadRequestException('El pedido ya está pagado');
+    return order;
+  }
+
+  async createPaymentIntent(orderId: string, user: Requester) {
+    const order = await this.findPayableOrder(orderId, user);
+    if (order.paymentMethod !== PaymentMethod.CARD) throw new BadRequestException('El pedido no es de pago con tarjeta');
+
+    if (order.paymentIntentId) {
+      const existing = await this.client.paymentIntents.retrieve(order.paymentIntentId);
+      if (existing.status !== 'canceled') return { clientSecret: existing.client_secret };
+    }
+    // El importe sale del pedido guardado, nunca de la petición.
+    const intent = await this.client.paymentIntents.create({
+      amount: Math.round(order.total * 100),
+      currency: 'eur',
+      metadata: { orderId: order.id },
+      automatic_payment_methods: { enabled: true },
+    });
+    await this.prisma.order.update({ where: { id: order.id }, data: { paymentIntentId: intent.id } });
+    return { clientSecret: intent.client_secret };
+  }
+
+  async processCashPayment(orderId: string, user: Requester) {
+    const order = await this.findPayableOrder(orderId, user);
+    if (order.paymentMethod !== PaymentMethod.CASH) throw new BadRequestException('El pedido no es de pago en efectivo');
+    return { success: true, orderId: order.id, message: 'Pagarás en efectivo al recibir el pedido.' };
+  }
+
+  notImplemented(provider: string): never {
+    throw new NotImplementedException(`${provider} no está disponible todavía`);
+  }
+
+  async refund(paymentIntentId: string) {
+    const order = await this.prisma.order.findFirst({ where: { paymentIntentId } });
+    if (!order) throw new NotFoundException('Pedido no encontrado');
+    if (order.paymentStatus !== PaymentStatus.SUCCEEDED) throw new BadRequestException('El pedido no está pagado');
+    const refund = await this.client.refunds.create({ payment_intent: paymentIntentId });
+    return { success: true, refundId: refund.id, status: refund.status };
+  }
+
+  async generateInvoice(orderId: string, user?: Requester) {
     const order = await this.prisma.order.findUnique({
       where: { id: orderId },
-      include: {
-        items: {
-          include: {
-            product: true
-          }
-        },
-        user: true
-      }
+      include: { items: { include: { product: true } }, user: { select: publicUserSelect } },
     });
-
-    if (!order) {
+    // sin `user` la llamada es interna (webhook)
+    if (!order || (user && order.userId !== user.userId && user.role !== Role.ADMIN)) {
       throw new NotFoundException('Pedido no encontrado');
     }
-
-    const invoiceData: InvoiceData = {
-      orderId: order.id,
-      userId: order.userId,
-      customerInfo: {
-        name: order.user.name,
-        email: order.user.email,
-        phone: order.user.phone,
-      },
-      items: order.items.map(item => ({
-        name: item.product.name,
-        quantity: item.quantity,
-        unitPrice: item.price,
-        total: item.price * item.quantity
-      })),
-      subtotal: order.subtotal,
-      tax: order.tax,
-      deliveryFee: order.deliveryFee,
-      total: order.total,
-      paymentMethod: order.paymentMethod
-    };
-
-    // Generar número de factura
-    const invoiceNumber = `INV-${new Date().getFullYear()}-${String(order.id).padStart(6, '0')}`;
-    
-    // Crear registro de factura
-    const invoice = await this.prisma.invoice.create({
-      data: {
+    if (order.paymentStatus !== PaymentStatus.SUCCEEDED) {
+      throw new BadRequestException('Solo se facturan pedidos pagados');
+    }
+    const invoiceNumber = `INV-${order.createdAt.getFullYear()}-${String(order.orderNumber).padStart(6, '0')}`;
+    return this.prisma.invoice.upsert({
+      where: { orderId: order.id },
+      update: {},
+      create: {
         orderId: order.id,
         userId: order.userId,
         invoiceNumber,
-        data: invoiceData,
-        pdfUrl: `/invoices/${invoiceNumber}.pdf`, // URL simulada
-        createdAt: new Date(),
-      }
+        data: {
+          customerInfo: { name: order.user.name, email: order.user.email, phone: order.user.phone },
+          items: order.items.map((i) => ({
+            name: i.product.name, quantity: i.quantity, unitPrice: i.price, total: money(i.price * i.quantity),
+          })),
+          subtotal: order.subtotal,
+          tax: order.tax,
+          deliveryFee: order.deliveryFee,
+          discount: order.discount,
+          total: order.total,
+          paymentMethod: order.paymentMethod,
+        },
+      },
     });
-
-    this.logger.log(`Invoice generated: ${invoiceNumber} for order ${orderId}`);
-    return invoice;
   }
 
-  async getInvoices(userId: string) {
+  getInvoices(userId: string) {
     return this.prisma.invoice.findMany({
       where: { userId },
       orderBy: { createdAt: 'desc' },
-      include: {
-        order: {
-          select: {
-            id: true,
-            total: true,
-            status: true,
-            createdAt: true
-          }
-        }
-      }
+      include: { order: { select: { id: true, total: true, status: true, createdAt: true } } },
     });
   }
 
-  // ==================== WEBHOOKS ====================
+  async getInvoice(id: string, user: Requester) {
+    const invoice = await this.prisma.invoice.findUnique({ where: { id } });
+    if (!invoice || (invoice.userId !== user.userId && user.role !== Role.ADMIN)) {
+      throw new NotFoundException('Factura no encontrada');
+    }
+    return invoice;
+  }
 
   constructEvent(payload: Buffer | string, signature: string, webhookSecret: string) {
+    const client = this.client;
     try {
-      return this.stripe.webhooks.constructEvent(payload, signature, webhookSecret);
-    } catch (error) {
+      return client.webhooks.constructEvent(payload, signature, webhookSecret);
+    } catch {
       throw new BadRequestException('Invalid Stripe webhook signature');
     }
   }
 
   async handleWebhook(event: Stripe.Event) {
     this.logger.log(`Processing webhook event: ${event.type}`);
-
     switch (event.type) {
       case 'payment_intent.succeeded':
         await this.handlePaymentSuccess(event.data.object as Stripe.PaymentIntent);
@@ -174,114 +159,70 @@ export class PaymentsService {
       default:
         this.logger.log(`Unhandled event type: ${event.type}`);
     }
-
     return { received: true };
   }
 
-  private async handlePaymentSuccess(paymentIntent: Stripe.PaymentIntent) {
-    const orderId = paymentIntent.metadata.orderId;
+  private async handlePaymentSuccess(intent: Stripe.PaymentIntent) {
+    const orderId = intent.metadata?.orderId;
     if (!orderId) return;
-
     const order = await this.prisma.order.findUnique({ where: { id: orderId } });
-    if (!order) return;
+    if (!order || order.paymentStatus === PaymentStatus.SUCCEEDED) return; // reintentos de Stripe
+    if (intent.amount !== undefined && intent.amount !== Math.round(order.total * 100)) {
+      this.logger.error(`Importe distinto al del pedido ${orderId}; no se confirma`);
+      return;
+    }
 
     const updated = await this.prisma.order.update({
       where: { id: orderId },
       data: {
-        paymentStatus: 'SUCCEEDED',
+        paymentStatus: PaymentStatus.SUCCEEDED,
         status: order.status === OrderStatus.PENDING ? OrderStatus.CONFIRMED : order.status,
-        paidAt: new Date(),
       },
     });
-
-    // Generar factura automáticamente
-    await this.generateInvoice(orderId);
-
+    try {
+      await this.generateInvoice(orderId);
+    } catch {
+      this.logger.error(`No se pudo generar la factura del pedido ${orderId}`);
+    }
     this.eventBus.emit('OrderStatusChanged', {
-      orderId: updated.id,
-      previousStatus: order.status,
-      newStatus: updated.status,
+      orderId: updated.id, previousStatus: order.status, newStatus: updated.status,
+      ...(order.userId && { userId: order.userId }),
     });
-
-    this.notificationsService.sendOrderUpdate(
-      orderId,
-      'CONFIRMED',
-      '¡Pago exitoso! Tu pedido ha sido confirmado.',
-      order.userId
-    );
   }
 
-  private async handlePaymentFailure(paymentIntent: Stripe.PaymentIntent) {
-    const orderId = paymentIntent.metadata.orderId;
+  private async handlePaymentFailure(intent: Stripe.PaymentIntent) {
+    const orderId = intent.metadata?.orderId;
     if (!orderId) return;
-
     const order = await this.prisma.order.findUnique({ where: { id: orderId } });
-    if (!order) return;
-
-    await this.prisma.order.update({
-      where: { id: orderId },
-      data: { paymentStatus: 'FAILED' },
-    });
-
-    this.notificationsService.sendError(
-      'Pago Fallido',
-      'No se pudo procesar tu pago. Por favor, intenta con otro método.',
-      [order.userId]
-    );
+    if (!order || order.paymentStatus === PaymentStatus.SUCCEEDED) return;
+    await this.prisma.order.update({ where: { id: orderId }, data: { paymentStatus: PaymentStatus.FAILED } });
+    this.eventBus.emit('PaymentFailed', { orderId, userId: order.userId });
   }
 
   private async handleRefund(charge: Stripe.Charge) {
-    const orderId = charge.metadata?.orderId as string;
-    if (!orderId) return;
-
-    await this.prisma.order.update({
-      where: { id: orderId },
-      data: { paymentStatus: 'REFUNDED' },
-    });
-
-    const order = await this.prisma.order.findUnique({ where: { id: orderId } });
-    if (order) {
-      this.notificationsService.sendOrderUpdate(
-        orderId,
-        'REFUNDED',
-        'Se ha procesado un reembolso para tu pedido.',
-        order.userId
-      );
-    }
+    const orderId = charge.metadata?.orderId;
+    if (!orderId || charge.refunded === false) return; // reembolso parcial
+    await this.prisma.order.update({ where: { id: orderId }, data: { paymentStatus: PaymentStatus.REFUNDED } });
+    this.eventBus.emit('PaymentRefunded', { orderId });
   }
 
-  // ==================== MÉTRICAS ====================
-
   async getPaymentStats(startDate?: Date, endDate?: Date) {
-    const where = startDate && endDate ? {
-      createdAt: {
-        gte: startDate,
-        lte: endDate,
-      },
-      paymentStatus: 'SUCCEEDED'
-    } : { paymentStatus: 'SUCCEEDED' };
-
     const orders = await this.prisma.order.findMany({
-      where,
-      include: {
-        user: true
-      }
+      where: {
+        paymentStatus: PaymentStatus.SUCCEEDED,
+        ...(startDate && endDate && { createdAt: { gte: startDate, lte: endDate } }),
+      },
+      select: { total: true, paymentMethod: true },
     });
-
-    const totalRevenue = orders.reduce((sum, order) => sum + order.total, 0);
-    const averageOrderValue = orders.length > 0 ? totalRevenue / orders.length : 0;
-
-    const paymentMethodStats = orders.reduce((stats, order) => {
-      stats[order.paymentMethod] = (stats[order.paymentMethod] || 0) + 1;
-      return stats;
-    }, {} as Record<PaymentMethod, number>);
-
+    const totalRevenue = money(orders.reduce((sum, o) => sum + o.total, 0));
+    const paymentMethodStats: Record<string, number> = {};
+    for (const o of orders) paymentMethodStats[o.paymentMethod] = (paymentMethodStats[o.paymentMethod] || 0) + 1;
     return {
       totalOrders: orders.length,
       totalRevenue,
-      averageOrderValue,
+      averageOrderValue: orders.length ? money(totalRevenue / orders.length) : 0,
       paymentMethodStats,
-      period: { startDate, endDate }
+      period: { startDate, endDate },
     };
   }
 }

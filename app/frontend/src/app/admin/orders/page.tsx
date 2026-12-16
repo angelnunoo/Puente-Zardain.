@@ -1,217 +1,92 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import { useAuth } from '../../../context/AuthContext'
+import { useState } from 'react'
+import AdminHead from '../../../components/AdminHead'
+import { ErrorBox, Loading } from '../../../components/States'
+import { useToast } from '../../../context/ToastContext'
+import { useLoad } from '../../../hooks/useLoad'
+import { useProductNames } from '../../../hooks/useProductNames'
 import { ordersApi } from '../../../lib/api'
+import { dateTime, money, orderCode, PAYMENT_LABEL, STATUS_LABEL, STATUS_STYLE } from '../../../lib/format'
+import type { OrderStatus } from '../../../lib/types'
 
-interface Order {
-  id: string
-  status: string
-  paymentStatus: string
-  items: any[]
-  total: number
-  createdAt: string
-  delivery: boolean
-  address?: string
-  paymentMethod: string
-  user: { name: string; email: string }
+// Mismas transiciones que admite el backend.
+const NEXT: Record<OrderStatus, OrderStatus[]> = {
+  PENDING: ['CONFIRMED', 'CANCELLED'],
+  CONFIRMED: ['PREPARING', 'CANCELLED'],
+  PREPARING: ['READY', 'CANCELLED'],
+  READY: ['DELIVERED', 'CANCELLED'],
+  DELIVERED: [],
+  CANCELLED: [],
 }
 
-const statusOptions = ['PENDING', 'CONFIRMED', 'PREPARING', 'READY', 'DELIVERED', 'CANCELLED']
-const paymentStatusOptions = ['PENDING', 'SUCCEEDED', 'REFUNDED']
-
 export default function AdminOrders() {
-  const { token, user } = useAuth()
-  const [orders, setOrders] = useState<Order[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const [filterStatus, setFilterStatus] = useState<string>('')
-  const [filterPaymentStatus, setFilterPaymentStatus] = useState<string>('')
+  const { data, error, reload } = useLoad(ordersApi.list, 15000)
+  const [filter, setFilter] = useState<OrderStatus | ''>('')
+  const [busy, setBusy] = useState<string | null>(null)
+  const nameOf = useProductNames()
+  const toast = useToast()
 
-  useEffect(() => {
-    if (!token || user?.role !== 'ADMIN') {
-      setError('Acceso denegado. Solo administradores pueden ver esta página.')
-      setLoading(false)
-      return
-    }
-
-    const fetchOrders = async () => {
-      try {
-        const data = await ordersApi.getAll(token)
-        setOrders(data)
-      } catch (err) {
-        setError((err as Error).message || 'Error al cargar pedidos.')
-      } finally {
-        setLoading(false)
-      }
-    }
-
-    fetchOrders()
-  }, [token, user])
-
-  const updateStatus = async (orderId: string, status: string) => {
-    if (!token) return
-
+  const change = async (id: string, status: OrderStatus) => {
+    if (status === 'CANCELLED' && !window.confirm('¿Cancelar este pedido?')) return
+    setBusy(id)
     try {
-      await ordersApi.updateStatus(token, orderId, status)
-      // Update local state
-      setOrders(prev => prev.map(order =>
-        order.id === orderId ? { ...order, status } : order
-      ))
-    } catch (err) {
-      setError((err as Error).message || 'Error al actualizar estado.')
+      await ordersApi.setStatus(id, status)
+      await reload()
+      toast(`Pedido: ${STATUS_LABEL[status]}`)
+    } catch (e) {
+      toast((e as Error).message, 'error')
+    } finally {
+      setBusy(null)
     }
   }
 
-  const filteredOrders = orders
-    .filter(order => !filterStatus || order.status === filterStatus)
-    .filter(order => !filterPaymentStatus || order.paymentStatus === filterPaymentStatus)
-
-  if (loading) {
-    return <div className="p-4">Cargando pedidos...</div>
-  }
-
-  if (error) {
-    return <div className="p-4 text-red-600">{error}</div>
-  }
+  const orders = [...(data ?? [])]
+    .filter((o) => !filter || o.status === filter)
+    .sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt))
 
   return (
-    <div className="p-4">
-      <h1 className="text-2xl font-bold mb-4">Gestión de Pedidos</h1>
-
-      <div className="mb-4 grid gap-4 sm:grid-cols-2">
-        <div>
-          <label className="block text-sm font-semibold mb-2">Filtrar por estado:</label>
-          <select
-            value={filterStatus}
-            onChange={(e) => setFilterStatus(e.target.value)}
-            className="border p-2 rounded w-full"
-          >
-            <option value="">Todos</option>
-            {statusOptions.map(status => (
-              <option key={status} value={status}>{status}</option>
-            ))}
-          </select>
+    <>
+      <AdminHead title="Pedidos">
+        <select aria-label="Filtrar por estado" className="input !w-auto" value={filter} onChange={(e) => setFilter(e.target.value as OrderStatus | '')}>
+          <option value="">Todos los estados</option>
+          {Object.entries(STATUS_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select>
+      </AdminHead>
+      {error && <ErrorBox message={error} onRetry={reload} />}
+      {!data ? (
+        !error && <Loading />
+      ) : !orders.length ? (
+        <p className="card p-8 text-center text-muted">No hay pedidos.</p>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {orders.map((o) => (
+            <article key={o.id} className="card rise flex min-w-0 flex-col p-4">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-lg font-bold">{orderCode(o)}</h2>
+                <span className={`badge ${STATUS_STYLE[o.status]}`}>{STATUS_LABEL[o.status]}</span>
+              </div>
+              <p className="text-sm text-muted">{dateTime(o.createdAt)}</p>
+              <p className="mt-2 break-words text-sm font-bold">{o.user?.name} {o.user?.phone && <a className="underline" href={`tel:${o.user.phone}`}>{o.user.phone}</a>}</p>
+              <p className="break-words text-sm">{o.delivery ? `Domicilio: ${o.address}` : 'Recoge en el local'}</p>
+              <ul className="my-2 text-sm">
+                {o.items?.map((item, i) => (
+                  <li key={item.id ?? i}>{item.quantity} × {nameOf(item)} {item.customizations && <em className="text-brick">({item.customizations})</em>}</li>
+                ))}
+              </ul>
+              <p className="mt-auto text-sm text-muted">{PAYMENT_LABEL[o.paymentMethod ?? ''] ?? o.paymentMethod} · {o.paymentStatus === 'SUCCEEDED' ? 'Pagado' : 'Sin pagar'}</p>
+              <p className="font-serif text-2xl font-bold text-brick">{money(o.total)}</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {NEXT[o.status]?.map((s) => (
+                  <button key={s} type="button" disabled={busy === o.id} className={`btn ${s === 'CANCELLED' ? 'btn-soft' : 'btn-brick'}`} onClick={() => change(o.id, s)}>
+                    {s === 'CANCELLED' ? 'Cancelar' : STATUS_LABEL[s]}
+                  </button>
+                ))}
+              </div>
+            </article>
+          ))}
         </div>
-        <div>
-          <label className="block text-sm font-semibold mb-2">Filtrar por pago:</label>
-          <select
-            value={filterPaymentStatus}
-            onChange={(e) => setFilterPaymentStatus(e.target.value)}
-            className="border p-2 rounded w-full"
-          >
-            <option value="">Todos</option>
-            {paymentStatusOptions.map(status => (
-              <option key={status} value={status}>{status}</option>
-            ))}
-          </select>
-        </div>
-      </div>
-
-      <div className="overflow-x-auto">
-        <table className="w-full border-collapse border border-gray-300">
-          <thead>
-            <tr className="bg-gray-100">
-              <th className="border border-gray-300 p-2">ID</th>
-              <th className="border border-gray-300 p-2">Cliente</th>
-              <th className="border border-gray-300 p-2">Total</th>
-              <th className="border border-gray-300 p-2">Estado</th>
-              <th className="border border-gray-300 p-2">Pago</th>
-              <th className="border border-gray-300 p-2">Fecha</th>
-              <th className="border border-gray-300 p-2">Acciones</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filteredOrders.map((order) => (
-              <tr key={order.id} className="border-t border-gray-300">
-                <td className="border border-gray-300 p-2">{order.id.slice(0, 8)}</td>
-                <td className="border border-gray-300 p-2">
-                  <div>
-                    <div className="font-semibold">{order.user?.name}</div>
-                    <div className="text-sm text-gray-600">{order.user?.email}</div>
-                  </div>
-                </td>
-                <td className="border border-gray-300 p-2">{order.total}€</td>
-                <td className="border border-gray-300 p-2">
-                  <span className={`px-2 py-1 rounded text-sm ${
-                    order.status === 'DELIVERED' ? 'bg-green-100 text-green-800' :
-                    order.status === 'PREPARING' ? 'bg-yellow-100 text-yellow-800' :
-                    order.status === 'PENDING' ? 'bg-blue-100 text-blue-800' :
-                    order.status === 'READY' ? 'bg-purple-100 text-purple-800' :
-                    order.status === 'CANCELLED' ? 'bg-red-100 text-red-800' :
-                    'bg-gray-100 text-gray-800'
-                  }`}>
-                    {order.status}
-                  </span>
-                </td>
-                <td className="border border-gray-300 p-2">
-                  <span className={`px-2 py-1 rounded text-sm ${
-                    order.paymentStatus === 'SUCCEEDED' ? 'bg-green-100 text-green-800' :
-                    order.paymentStatus === 'REFUNDED' ? 'bg-red-100 text-red-800' :
-                    'bg-yellow-100 text-yellow-800'
-                  }`}>
-                    {order.paymentStatus === 'SUCCEEDED' ? 'Pagado' : order.paymentStatus === 'REFUNDED' ? 'Reintegrado' : 'Pendiente'}
-                  </span>
-                </td>
-                <td className="border border-gray-300 p-2">
-                  {new Date(order.createdAt).toLocaleDateString('es-ES', {
-                    month: 'short',
-                    day: 'numeric',
-                    hour: '2-digit',
-                    minute: '2-digit'
-                  })}
-                </td>
-                <td className="border border-gray-300 p-2 space-x-1">
-                  {order.status === 'PENDING' && (
-                    <button
-                      onClick={() => updateStatus(order.id, 'CONFIRMED')}
-                      className="bg-blue-500 text-white px-2 py-1 rounded text-sm"
-                    >
-                      Confirmar
-                    </button>
-                  )}
-                  {order.status === 'CONFIRMED' && (
-                    <button
-                      onClick={() => updateStatus(order.id, 'PREPARING')}
-                      className="bg-yellow-500 text-white px-2 py-1 rounded text-sm"
-                    >
-                      Preparar
-                    </button>
-                  )}
-                  {order.status === 'PREPARING' && (
-                    <button
-                      onClick={() => updateStatus(order.id, 'READY')}
-                      className="bg-green-500 text-white px-2 py-1 rounded text-sm"
-                    >
-                      Listo
-                    </button>
-                  )}
-                  {order.status === 'READY' && (
-                    <button
-                      onClick={() => updateStatus(order.id, 'DELIVERED')}
-                      className="bg-purple-500 text-white px-2 py-1 rounded text-sm"
-                    >
-                      Entregado
-                    </button>
-                  )}
-                  {(order.status === 'PENDING' || order.status === 'CONFIRMED') && (
-                    <button
-                      onClick={() => updateStatus(order.id, 'CANCELLED')}
-                      className="bg-red-500 text-white px-2 py-1 rounded text-sm"
-                    >
-                      Cancelar
-                    </button>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      {filteredOrders.length === 0 && (
-        <p className="mt-4 text-gray-600">No hay pedidos con el filtro seleccionado.</p>
       )}
-    </div>
+    </>
   )
 }

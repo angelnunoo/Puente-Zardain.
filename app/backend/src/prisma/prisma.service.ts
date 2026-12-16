@@ -1,11 +1,22 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 
 @Injectable()
-export class PrismaService extends PrismaClient {
+export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
   constructor() {
-    super({
-      log: ['query'],
-    });
+    super({ log: ['warn'] });
+  }
+
+  async onModuleInit() {
+    try {
+      await this.$connect();
+    } catch {
+      // Se reintenta en la primera consulta; así se ve el resto del arranque.
+      new Logger('PrismaService').error('No se pudo conectar con la base de datos');
+    }
+  }
+
+  async onModuleDestroy() {
+    await this.$disconnect();
   }
 }

@@ -1,3 +1,7 @@
+import { ScheduleWindow, SpecialSchedule } from '@prisma/client';
+import { IRestaurantHours } from './types';
+import { CreateScheduleWindowDto } from './dto/window.dto';
+import { CreateSpecialScheduleDto } from './dto/special.dto';
 /**
  * SCHEDULE SERVICE
  * Servicios para gestión de horarios (CRUD)
@@ -8,9 +12,6 @@ import { Injectable, BadRequestException, Logger } from '@nestjs/common';
 import { ScheduleRepository } from './schedule.repository';
 import { RestaurantService } from './restaurant.service';
 import { ScheduleDomain } from './domain/schedule.domain';
-import { ScheduleWindowDto, SpecialScheduleDto } from '../../../shared/dtos';
-import { IScheduleWindow, ISpecialSchedule, IRestaurantHours } from '../../../shared/interfaces';
-import { LogMethod } from '../common/decorators/log-method.decorator';
 
 @Injectable()
 export class ScheduleService {
@@ -26,7 +27,6 @@ export class ScheduleService {
   /**
    * Obtiene horarios públicos del restaurante para cliente
    */
-  @LogMethod('public schedule')
   async getPublicSchedule(): Promise<IRestaurantHours> {
     return this.restaurantService.getRestaurantHours();
   }
@@ -34,10 +34,9 @@ export class ScheduleService {
   /**
    * Obtiene horarios para admin (con más detalles)
    */
-  @LogMethod('admin schedule')
   async getAdminSchedule(): Promise<{
-    regular: IScheduleWindow[];
-    special: ISpecialSchedule[];
+    regular: ScheduleWindow[];
+    special: SpecialSchedule[];
     currentStatus: any;
   }> {
     const [regular, special] = await Promise.all([
@@ -59,8 +58,7 @@ export class ScheduleService {
   /**
    * Crea un nuevo horario regular
    */
-  @LogMethod('create schedule window')
-  async createWindow(dto: ScheduleWindowDto): Promise<IScheduleWindow> {
+  async createWindow(dto: CreateScheduleWindowDto): Promise<ScheduleWindow> {
     ScheduleDomain.validateWindow(dto);
     return this.scheduleRepository.createScheduleWindow(dto);
   }
@@ -68,8 +66,7 @@ export class ScheduleService {
   /**
    * Actualiza un horario regular
    */
-  @LogMethod('update schedule window')
-  async updateWindow(id: string, dto: Partial<ScheduleWindowDto>): Promise<IScheduleWindow> {
+  async updateWindow(id: string, dto: Partial<CreateScheduleWindowDto>): Promise<ScheduleWindow> {
     ScheduleDomain.validateWindow(dto);
     return this.scheduleRepository.updateScheduleWindow(id, dto);
   }
@@ -77,8 +74,7 @@ export class ScheduleService {
   /**
    * Elimina un horario regular
    */
-  @LogMethod('delete schedule window')
-  async deleteWindow(id: string): Promise<IScheduleWindow> {
+  async deleteWindow(id: string): Promise<ScheduleWindow> {
     return this.scheduleRepository.deleteScheduleWindow(id);
   }
 
@@ -87,8 +83,7 @@ export class ScheduleService {
   /**
    * Crea un nuevo horario especial (festivo, evento, cierre especial, etc.)
    */
-  @LogMethod('create special schedule')
-  async createSpecial(dto: SpecialScheduleDto): Promise<ISpecialSchedule> {
+  async createSpecial(dto: CreateSpecialScheduleDto): Promise<SpecialSchedule> {
     ScheduleDomain.validateSpecialSchedule(dto);
     return this.scheduleRepository.createSpecialSchedule(dto);
   }
@@ -96,11 +91,10 @@ export class ScheduleService {
   /**
    * Actualiza un horario especial
    */
-  @LogMethod('update special schedule')
   async updateSpecial(
     id: string,
-    dto: Partial<SpecialScheduleDto>,
-  ): Promise<ISpecialSchedule> {
+    dto: Partial<CreateSpecialScheduleDto>,
+  ): Promise<SpecialSchedule> {
     ScheduleDomain.validateSpecialSchedule(dto);
     return this.scheduleRepository.updateSpecialSchedule(id, dto);
   }
@@ -108,15 +102,13 @@ export class ScheduleService {
   /**
    * Elimina un horario especial
    */
-  @LogMethod('delete special schedule')
-  async deleteSpecial(id: string): Promise<ISpecialSchedule> {
+  async deleteSpecial(id: string): Promise<SpecialSchedule> {
     return this.scheduleRepository.deleteSpecialSchedule(id);
   }
 
   /**
    * Verifica que el restaurante esté abierto para pedidos
    */
-  @LogMethod('assert open for orders')
   async assertOpenForOrders(): Promise<IRestaurantHours> {
     const schedule = await this.getPublicSchedule();
     if (!schedule.isOpenNow) {

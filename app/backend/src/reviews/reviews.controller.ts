@@ -1,36 +1,34 @@
-import { Body, Controller, Get, Param, Post, Put, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Put, Req } from '@nestjs/common';
 import { ReviewsService } from './reviews.service';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/guards/roles.decorator';
-import { Role } from '../../../shared/enums';
+import { Public } from '../common/decorators/auth.decorators';
+import { Role } from '../common/enums';
+import { CreateReviewDto, HideReviewDto, RespondReviewDto } from './dto';
 
 @Controller('reviews')
 export class ReviewsController {
   constructor(private reviewsService: ReviewsService) {}
 
-  @UseGuards(JwtAuthGuard)
   @Post()
-  create(@Body() body: any) {
-    return this.reviewsService.create(body);
+  create(@Body() body: CreateReviewDto, @Req() req: any) {
+    return this.reviewsService.create(req.user.userId, body);
   }
 
+  @Public()
   @Get()
   findAll() {
     return this.reviewsService.findAll();
   }
 
-  @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.ADMIN)
   @Put(':id/respond')
-  respond(@Param('id') id: string, @Body('response') response: string) {
-    return this.reviewsService.respond(id, response);
+  respond(@Param('id') id: string, @Body() body: RespondReviewDto) {
+    return this.reviewsService.respond(id, body.response);
   }
 
-  @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.ADMIN)
   @Put(':id/hide')
-  hide(@Param('id') id: string, @Body('hidden') hidden: boolean) {
-    return this.reviewsService.hide(id, hidden);
+  hide(@Param('id') id: string, @Body() body: HideReviewDto) {
+    return this.reviewsService.hide(id, body.hidden);
   }
 }

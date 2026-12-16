@@ -1,31 +1,40 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { Role, OrderStatus } from '../../../shared/enums';
+import { OrderStatus, Role } from '../common/enums';
+import { publicUserSelect } from '../common/utils';
+
+export const orderInclude = {
+  items: { include: { product: true } },
+  user: { select: publicUserSelect },
+} as const;
 
 @Injectable()
 export class OrdersRepository {
   constructor(private prisma: PrismaService) {}
 
-  async findAllForUser(userId: string, role: Role) {
-    if (role === Role.ADMIN) {
-      return this.prisma.order.findMany({ include: { items: true, user: true } });
-    }
-    return this.prisma.order.findMany({ where: { userId }, include: { items: true, user: true } });
+  findAllForUser(userId: string, role: string) {
+    // Prisma ignora `where: { userId: undefined }` y devolvería los pedidos de todos
+    if (!userId) throw new Error('userId requerido');
+    return this.prisma.order.findMany({
+      where: role === Role.ADMIN ? {} : { userId },
+      include: orderInclude,
+      orderBy: { createdAt: 'desc' },
+    });
   }
 
-  async findById(id: string) {
-    return this.prisma.order.findUnique({ where: { id }, include: { items: true, user: true } });
+  findOneForUser(userId: string, id: string) {
+    return this.prisma.order.findFirst({ where: { id, userId }, include: orderInclude });
   }
 
-  async findProductsByIds(ids: string[]) {
-    return this.prisma.product.findMany({ where: { id: { in: ids } } });
+  findProductsByIds(ids: string[]) {
+    return this.prisma.product.findMany({ where: { id: { in: ids }, active: true } });
   }
 
-  async countByStatuses(statuses: OrderStatus[]) {
+  countByStatuses(statuses: OrderStatus[]) {
     return this.prisma.order.count({ where: { status: { in: statuses } } });
   }
 
-  async countToday() {
+  countToday() {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     return this.prisma.order.count({ where: { createdAt: { gte: today } } });
@@ -35,25 +44,11 @@ export class OrdersRepository {
     const deliveries = await this.prisma.order.findMany({
       where: { status: OrderStatus.DELIVERED },
       select: { createdAt: true, updatedAt: true },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
     });
-
-    if (!deliveries.length) {
-      return 20;
-    }
-
-    const totalMinutes = deliveries.reduce((sum, order) => {
-      const delta = order.updatedAt.getTime() - order.createdAt.getTime();
-      return sum + delta / 60000;
-    }, 0);
-
-    return Math.max(10, Math.round(totalMinutes / deliveries.length));
-  }
-
-  async createOrder(data: Parameters<PrismaService['order']['create']>[0]) {
-    return this.prisma.order.create(data);
-  }
-
-  async updateStatus(id: string, status: OrderStatus) {
-    return this.prisma.order.update({ where: { id }, data: { status } });
+    if (!deliveries.length) return 20;
+    const total = deliveries.reduce((sum, o) => sum + (o.updatedAt.getTime() - o.createdAt.getTime()) / 60000, 0);
+    return Math.max(10, Math.round(total / deliveries.length));
   }
 }

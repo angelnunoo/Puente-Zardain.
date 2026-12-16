@@ -7,6 +7,9 @@ const mockPrismaService = {
     findUnique: jest.fn(),
     upsert: jest.fn(),
   },
+  product: {
+    findMany: jest.fn().mockResolvedValue([{ id: 'p1' }, { id: 'p2' }]),
+  },
   cartItem: {
     deleteMany: jest.fn(),
     createMany: jest.fn(),
@@ -18,6 +21,7 @@ describe('CartService', () => {
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    mockPrismaService.product.findMany.mockResolvedValue([{ id: 'p1' }, { id: 'p2' }]);
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         CartService,

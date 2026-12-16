@@ -1,74 +1,39 @@
-import { 
-  Controller, 
-  Post, 
-  Body, 
-  UseGuards,
-  Get,
-  Param 
-} from '@nestjs/common';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { Body, Controller, ForbiddenException, Get, Param, Post, Req } from '@nestjs/common';
 import { NotificationsService } from './notifications.service';
-import { NotificationPayload } from './notifications.service';
+import { Roles } from '../common/guards/roles.decorator';
+import { Public } from '../common/decorators/auth.decorators';
+import { Role } from '../common/enums';
+import { BroadcastDto, KitchenStatusUpdateDto, LowStockDto, OrderUpdateDto } from './dto';
 
 @Controller('notifications')
-@UseGuards(JwtAuthGuard)
 export class NotificationsController {
   constructor(private notificationsService: NotificationsService) {}
 
+  @Roles(Role.ADMIN)
   @Post('broadcast')
-  async sendBroadcast(@Body() body: { 
-    type: 'info' | 'warning' | 'error' | 'success';
-    title: string;
-    message: string;
-    targetUsers?: string[];
-  }) {
-    return this.notificationsService.sendBroadcast(
-      body.type,
-      body.title,
-      body.message,
-      body.targetUsers
-    );
+  sendBroadcast(@Body() body: BroadcastDto) {
+    return this.notificationsService.sendBroadcast(body.type, body.title, body.message, body.targetUsers);
   }
 
+  @Roles(Role.ADMIN)
   @Post('order-update')
-  async sendOrderUpdate(@Body() body: { 
-    orderId: string;
-    status: string;
-    message?: string;
-    targetUserId?: string;
-  }) {
-    return this.notificationsService.sendOrderUpdate(
-      body.orderId,
-      body.status,
-      body.message,
-      body.targetUserId
-    );
+  sendOrderUpdate(@Body() body: OrderUpdateDto) {
+    return this.notificationsService.sendOrderUpdate(body.orderId, body.status, body.message, body.targetUserId);
   }
 
+  @Roles(Role.ADMIN)
   @Post('kitchen-status')
-  async sendKitchenStatusUpdate(@Body() body: { 
-    status: string;
-    message?: string;
-  }) {
-    return this.notificationsService.sendKitchenStatusUpdate(
-      body.status,
-      body.message
-    );
+  sendKitchenStatusUpdate(@Body() body: KitchenStatusUpdateDto) {
+    return this.notificationsService.sendKitchenStatusUpdate(body.status, body.message);
   }
 
+  @Roles(Role.ADMIN)
   @Post('low-stock')
-  async sendLowStockAlert(@Body() body: { 
-    productId: string;
-    productName: string;
-    stock: number;
-  }) {
-    return this.notificationsService.sendLowStockAlert(
-      body.productId,
-      body.productName,
-      body.stock
-    );
+  sendLowStockAlert(@Body() body: LowStockDto) {
+    return this.notificationsService.sendLowStockAlert(body.productId, body.productName, body.stock);
   }
 
+  @Public()
   @Get('banner')
   getBanner() {
     const now = new Date();
@@ -115,8 +80,8 @@ export class NotificationsController {
   }
 
   @Get('history/:userId')
-  async getNotificationHistory(@Param('userId') userId: string) {
-    // Este endpoint podría implementarse para obtener historial de notificaciones
+  getNotificationHistory(@Param('userId') userId: string, @Req() req: any) {
+    if (userId !== req.user.userId && req.user.role !== Role.ADMIN) throw new ForbiddenException();
     return { message: 'Notification history endpoint - to be implemented' };
   }
 }

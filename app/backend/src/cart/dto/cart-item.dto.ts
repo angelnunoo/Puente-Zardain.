@@ -1,15 +1,12 @@
-import { IsString, IsNotEmpty, IsInt, Min, IsOptional } from 'class-validator';
+import { IsInt, IsNotEmpty, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 
 export class CartItemDto {
-  @IsString()
-  @IsNotEmpty()
+  @IsString() @IsNotEmpty()
   productId: string;
 
-  @IsInt()
-  @Min(1)
+  @IsInt() @Min(1) @Max(99)
   quantity: number;
 
-  @IsOptional()
-  @IsString()
+  @IsOptional() @IsString() @MaxLength(300)
   customizations?: string;
 }

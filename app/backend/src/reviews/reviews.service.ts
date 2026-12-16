@@ -1,50 +1,42 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { OrderStatus } from '../../../shared/enums';
+import { OrderStatus } from '../common/enums';
 import { PrismaService } from '../prisma/prisma.service';
+import { ZardasService } from '../zardas/zardas.service';
+import { CreateReviewDto } from './dto';
 
 @Injectable()
 export class ReviewsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService, private zardas: ZardasService) {}
 
-  async create(data: any) {
-    const deliveredOrder = await this.prisma.order.findFirst({
-      where: { userId: data.userId, status: OrderStatus.DELIVERED },
-    });
-
-    if (!deliveredOrder) {
+  async create(userId: string, data: CreateReviewDto) {
+    const delivered = await this.prisma.order.findFirst({ where: { userId, status: OrderStatus.DELIVERED } });
+    if (!delivered) {
       throw new BadRequestException('Solo se puede dejar una reseña tras un pedido entregado.');
     }
-
-    const existingReview = await this.prisma.review.findFirst({ where: { userId: data.userId } });
-    const review = await this.prisma.review.create({ data });
-
-    if (!existingReview) {
-      await this.prisma.user.update({
-        where: { id: data.userId },
-        data: { zardas: { increment: 20 } },
-      });
-    }
-
+    const existing = await this.prisma.review.findFirst({ where: { userId } });
+    const review = await this.prisma.review.create({
+      data: { userId, rating: data.rating, comment: data.comment },
+    });
+    if (!existing) await this.zardas.addZardas(userId, 20, 'Primera reseña', 'REVIEW_REWARD');
     return review;
   }
 
-  async respond(reviewId: string, response: string) {
-    return this.prisma.review.update({
-      where: { id: reviewId },
-      data: { response },
-    });
+  respond(reviewId: string, response: string) {
+    return this.prisma.review.update({ where: { id: reviewId }, data: { response } });
   }
 
-  async hide(reviewId: string, hidden = true) {
-    return this.prisma.review.update({
-      where: { id: reviewId },
-      data: { hidden },
-    });
+  hide(reviewId: string, hidden = true) {
+    return this.prisma.review.update({ where: { id: reviewId }, data: { hidden } });
   }
 
-  async findAll() {
+  /** Listado público: sin ocultas y sin datos de contacto. */
+  findAll() {
     return this.prisma.review.findMany({
-      include: { user: true },
+      where: { hidden: false },
+      select: {
+        id: true, rating: true, comment: true, response: true, createdAt: true,
+        user: { select: { name: true, avatar: true } },
+      },
       orderBy: { createdAt: 'desc' },
     });
   }

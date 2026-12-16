@@ -1,58 +1,51 @@
-/**
- * PUNTO DE ENTRADA DE LA APLICACIÓN
- * Inicializa NestJS con configuración global
- */
-
 import { NestFactory } from '@nestjs/core';
-import * as express from 'express';
+import { INestApplicationContext } from '@nestjs/common';
+import { IoAdapter } from '@nestjs/platform-socket.io';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
-import { AppLogger } from './common/logger/app-logger.service';
 import { ConfigService } from './config/config.service';
 
+/** Aplica a los WebSockets los mismos orígenes CORS que a HTTP. */
+class CorsIoAdapter extends IoAdapter {
+  constructor(app: INestApplicationContext, private readonly origins: string[]) {
+    super(app);
+  }
+
+  createIOServer(port: number, options?: any) {
+    return super.createIOServer(port, { ...options, cors: { origin: this.origins, credentials: true } });
+  }
+}
+
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, {
-    logger: new AppLogger(),
+  try {
+    (process as any).loadEnvFile?.();
+  } catch {
+    // sin fichero .env: se usan las variables del entorno
+  }
+
+  const config = new ConfigService();
+  config.validate();
+
+  // rawBody: necesario para verificar la firma del webhook de Stripe
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { rawBody: true });
+
+  if (process.env.TRUST_PROXY) {
+    app.set('trust proxy', Number(process.env.TRUST_PROXY) || process.env.TRUST_PROXY);
+  }
+  app.enableCors({ origin: config.corsOrigins, credentials: true });
+  app.useWebSocketAdapter(new CorsIoAdapter(app, config.corsOrigins));
+  if (config.apiPrefix) app.setGlobalPrefix(config.apiPrefix);
+  app.enableShutdownHooks();
+
+  app.getHttpAdapter().get('/health', (_req: any, res: any) => {
+    res.json({ status: 'ok', timestamp: new Date(), uptime: process.uptime() });
   });
 
-  // Obtener configuración
-  const configService = app.get(ConfigService);
-  configService.validate();
-
-  // CORS
-  app.enableCors({
-    origin: configService.corsOrigins,
-    credentials: true,
-    optionsSuccessStatus: 200,
-  });
-
-  // Prefijo API
-  app.setGlobalPrefix(configService.apiPrefix);
-
-  // Middleware para webhooks de Stripe (debe ser antes de JSON parsing)
-  app.use('/payments/webhook', express.raw({ type: 'application/json' }));
-
-  // Body parser con límite aumentado para uploads
-  app.use(express.json({ limit: '10mb' }));
-  app.use(express.urlencoded({ limit: '10mb', extended: true }));
-
-  // Health check
-  app.getHttpAdapter().get('/health', (req, res) => {
-    res.json({
-      status: 'ok',
-      timestamp: new Date(),
-      uptime: process.uptime(),
-      environment: configService.nodeEnv,
-    });
-  });
-
-  const port = configService.port;
-  const host = configService.host;
-
-  await app.listen(port, host);
-
-  const logger = new AppLogger();
-  logger.log(`🚀 Servidor iniciado en http://${host}:${port}${configService.apiPrefix}`);
-  logger.log(`📝 Entorno: ${configService.nodeEnv.toUpperCase()}`);
+  await app.listen(config.port, config.host);
+  console.log(`Servidor iniciado en http://${config.host}:${config.port}${config.apiPrefix}`);
 }
-}
-bootstrap();
+
+bootstrap().catch((error) => {
+  console.error(`No se pudo arrancar: ${error.message}`);
+  process.exit(1);
+});

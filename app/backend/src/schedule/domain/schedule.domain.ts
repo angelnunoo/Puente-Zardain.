@@ -1,12 +1,13 @@
+type WindowInput = { dayOfWeek?: number; shift?: number; openTime?: string; closeTime?: string };
+type SpecialInput = { date?: string | Date; openTime?: string | null; closeTime?: string | null; isClosed?: boolean };
 import { BadRequestException } from '@nestjs/common';
-import { DayOfWeek, ShiftType } from '../../../shared/enums';
-import { IScheduleWindow, ISpecialSchedule } from '../../../shared/interfaces';
+import { ShiftType } from '../../common/enums';
 
 export class ScheduleDomain {
   /**
    * Validates a schedule window
    */
-  static validateWindow(window: Partial<IScheduleWindow>): void {
+  static validateWindow(window: Partial<WindowInput>): void {
     if (window.dayOfWeek !== undefined && (window.dayOfWeek < 0 || window.dayOfWeek > 6)) {
       throw new BadRequestException('Invalid day of week. Must be 0-6 (Sunday-Saturday)');
     }
@@ -29,7 +30,7 @@ export class ScheduleDomain {
   /**
    * Validates a special schedule
    */
-  static validateSpecialSchedule(schedule: Partial<ISpecialSchedule>): void {
+  static validateSpecialSchedule(schedule: Partial<SpecialInput>): void {
     if (schedule.date) {
       const date = new Date(schedule.date);
       if (isNaN(date.getTime())) {
@@ -83,7 +84,7 @@ export class ScheduleDomain {
   /**
    * Checks if two windows overlap
    */
-  static windowsOverlap(window1: IScheduleWindow, window2: IScheduleWindow): boolean {
+  static windowsOverlap(window1: Required<WindowInput>, window2: Required<WindowInput>): boolean {
     if (window1.dayOfWeek !== window2.dayOfWeek || window1.shift !== window2.shift) {
       return false;
     }

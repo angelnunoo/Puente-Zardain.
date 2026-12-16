@@ -1,519 +1,175 @@
-import { LoginDto, RegisterDto } from '../../../shared/dtos';
-import { PublicScheduleResponse } from '../../../shared/interfaces';
+import { readSession, writeSession } from './session'
+import type {
+  Order,
+  OrderPreview,
+  OrderStatus,
+  PaymentMethod,
+  Product,
+  PublicSchedule,
+  ScheduleWindow,
+  SpecialDay,
+  User,
+  ZardasBalance,
+  ZardasEntry,
+} from './types'
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+// El backend publica las rutas sin prefijo. Si se usa API_PREFIX, hay que incluirlo en la variable.
+export const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').replace(/\/+$/, '')
+export const WS_URL = process.env.NEXT_PUBLIC_WS_URL || API_BASE.replace(/\/api(\/.*)?$/, '')
 
-async function request<T>(path: string, init: RequestInit = {}) {
-  const res = await fetch(`${API_BASE}${path}`, {
-    headers: {
-      'Content-Type': 'application/json',
-      ...(init.headers || {}),
-    },
-    ...init,
-  });
+export class ApiError extends Error {
+  constructor(message: string, public status: number) {
+    super(message)
+  }
+}
 
-  const payload = await res.json();
+type Options = { method?: string; body?: unknown; auth?: boolean }
+
+async function send(path: string, { method = 'GET', body }: Options, token?: string) {
+  const headers: Record<string, string> = {}
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  if (token) headers.Authorization = `Bearer ${token}`
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 8000)
+  try {
+    return await fetch(`${API_BASE}${path}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: controller.signal,
+    })
+  } catch {
+    throw new ApiError('No podemos conectar con el restaurante ahora mismo. Inténtalo en un momento.', 0)
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+let refreshing: Promise<string | null> | null = null
+
+// Una sola renovación a la vez. Solo se cierra la sesión si el servidor rechaza el token.
+function refreshAccess(): Promise<string | null> {
+  refreshing ??= (async () => {
+    const session = readSession()
+    if (!session) return null
+    const res = await send('/auth/refresh', { method: 'POST', body: { refreshToken: session.refreshToken } })
+    if (res.status === 400 || res.status === 401 || res.status === 403) {
+      writeSession(null)
+      return null
+    }
+    if (!res.ok) throw new ApiError('No se ha podido renovar la sesión.', res.status)
+    const data = await res.json()
+    writeSession({ ...session, token: data.access_token, refreshToken: data.refresh_token ?? session.refreshToken })
+    return data.access_token as string
+  })().finally(() => {
+    refreshing = null
+  })
+  return refreshing
+}
+
+export async function request<T>(path: string, options: Options = {}): Promise<T> {
+  let token: string | undefined
+  if (options.auth) {
+    token = readSession()?.token
+    if (!token) throw new ApiError('Inicia sesión para continuar.', 401)
+  }
+  let res = await send(path, options, token)
+  if (res.status === 401 && options.auth) {
+    const fresh = await refreshAccess()
+    if (!fresh) throw new ApiError('Tu sesión ha caducado. Vuelve a iniciar sesión.', 401)
+    res = await send(path, options, fresh)
+  }
+
+  const text = await res.text()
+  let data: any = null
+  try {
+    data = text ? JSON.parse(text) : null
+  } catch {
+    if (res.ok) throw new ApiError('Respuesta no válida del servidor.', res.status)
+  }
   if (!res.ok) {
-    throw new Error(payload.message || 'Error en la petición');
+    const msg = Array.isArray(data?.message) ? data.message.join('. ') : data?.message
+    const fallback = res.status === 403 ? 'No tienes permiso para hacer esto.' : 'No se ha podido completar la petición.'
+    throw new ApiError(msg && res.status < 500 ? msg : fallback, res.status)
   }
-  return payload as T;
+  return data as T
 }
 
-async function authorizedRequest<T>(token: string | null, path: string, init: RequestInit = {}) {
-  if (!token) {
-    throw new Error('Autenticación requerida');
-  }
-  return request<T>(path, {
-    ...init,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      ...(init.headers || {}),
-    },
-  });
-}
+const get = <T>(path: string, auth = true) => request<T>(path, { auth })
+const post = <T>(path: string, body?: unknown, auth = true) => request<T>(path, { method: 'POST', body, auth })
+const put = <T>(path: string, body?: unknown) => request<T>(path, { method: 'PUT', body, auth: true })
+const del = <T>(path: string) => request<T>(path, { method: 'DELETE', auth: true })
+const id = encodeURIComponent
 
 export const authApi = {
-  login(data: LoginDto) {
-    return request<{ 
-      access_token: string; 
-      refresh_token: string;
-      user: {
-        id: string;
-        email: string;
-        name: string;
-        role: string;
-        phone?: string;
-        createdAt: string;
-        updatedAt: string;
-      };
-    }>('/auth/login', {
-      method: 'POST',
-      body: JSON.stringify(data),
-    });
-  },
-  refresh(refreshToken: string) {
-    return request<{ access_token: string }>('/auth/refresh', {
-      method: 'POST',
-      body: JSON.stringify({ refreshToken }),
-    });
-  },
-  register(data: RegisterDto) {
-    return request('/auth/register', {
-      method: 'POST',
-      body: JSON.stringify(data),
-    });
-  },
-};
+  login: (email: string, password: string) =>
+    post<{ access_token: string; refresh_token: string; user: User }>('/auth/login', { email, password }, false),
+  register: (data: { name: string; email: string; phone: string; password: string }) =>
+    post('/auth/register', data, false),
+  logout: (refreshToken: string) => post('/auth/logout', { refreshToken }, false),
+  me: () => post<{ userId: string; email: string; role: string }>('/auth/profile'),
+}
 
-export const cartApi = {
-  getCart(token: string | null) {
-    return authorizedRequest<any>(token, '/cart', { method: 'GET' });
-  },
-  updateCart(token: string | null, payload: { items: any[] }) {
-    return authorizedRequest<any>(token, '/cart', {
-      method: 'PUT',
-      body: JSON.stringify(payload),
-    });
-  },
-};
+export type OrderPayload = {
+  items: { productId: string; quantity: number; customizations?: string }[]
+  delivery: boolean
+  address?: string
+  redemption?: { discountAmount: number }
+}
 
 export const ordersApi = {
-  createOrder(token: string | null, payload: any) {
-    return authorizedRequest<any>(token, '/orders', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
-  },
-  previewOrder(token: string | null, payload: any) {
-    return authorizedRequest<any>(token, '/orders/preview', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
-  },
-  getEstimate() {
-    return request<{ queueLength: number; estimatedMinutes: number; averageDelivered: number }>('/orders/estimate', {
-      method: 'GET',
-    });
-  },
-  getMyOrders(token: string | null) {
-    return authorizedRequest<any>(token, '/orders', { method: 'GET' });
-  },
-  getAll(token: string | null) {
-    return authorizedRequest<any>(token, '/orders', { method: 'GET' });
-  },
-  getChatHistory(token: string | null, orderId: string) {
-    return authorizedRequest<any>(token, `/chat/history/${orderId}`, { method: 'GET' });
-  },
-  getQuickReplies(token: string | null) {
-    return authorizedRequest<string[]>(token, '/chat/quick-replies', { method: 'GET' });
-  },
-  updateStatus(token: string | null, id: string, status: string) {
-    return authorizedRequest<any>(token, `/orders/${id}/status`, {
-      method: 'PUT',
-      body: JSON.stringify({ status }),
-    });
-  },
-};
+  preview: (payload: OrderPayload) => post<OrderPreview>('/orders/preview', payload),
+  create: (payload: OrderPayload & { paymentMethod: PaymentMethod }) => post<Order>('/orders', payload),
+  list: () => get<Order[]>('/orders'),
+  estimate: () => get<{ queueLength: number; estimatedMinutes: number }>('/orders/estimate', false),
+  setStatus: (orderId: string, status: OrderStatus) => put<Order>(`/orders/${id(orderId)}/status`, { status }),
+}
 
-export const productsApi = {
-  getAll(token?: string, activeOnly?: boolean) {
-    return request<ProductResponseDto[]>(`/products${activeOnly ? '?activeOnly=true' : ''}`, {
-      method: 'GET',
-      headers: {
-        Authorization: token ? `Bearer ${token}` : undefined,
-      },
-    });
-  },
-  getById(id: string, token?: string, activeOnly?: boolean) {
-    return request<ProductResponseDto>(`/products/${id}${activeOnly ? '?activeOnly=true' : ''}`, {
-      method: 'GET',
-      headers: {
-        Authorization: token ? `Bearer ${token}` : undefined,
-      },
-    });
-  },
-  getByCategory(category: string, token?: string) {
-    return request<ProductResponseDto[]>(`/products/category/${category}`, {
-      method: 'GET',
-      headers: {
-        Authorization: token ? `Bearer ${token}` : undefined,
-      },
-    });
-  },
-  getCategories(token?: string) {
-    return request<{ name: string; count: number }[]>('/products/categories', {
-      method: 'GET',
-      headers: {
-        Authorization: token ? `Bearer ${token}` : undefined,
-      },
-    });
-  },
-  getStats(token?: string) {
-    return request<any>('/products/admin/stats', {
-      method: 'GET',
-      headers: {
-        Authorization: token ? `Bearer ${token}` : undefined,
-      },
-    });
-  },
-  getLowStock(token?: string, threshold?: number) {
-    return request<ProductResponseDto[]>(`/products/admin/low-stock${threshold ? `?threshold=${threshold}` : ''}`, {
-      method: 'GET',
-      headers: {
-        Authorization: token ? `Bearer ${token}` : undefined,
-      },
-    });
-  },
-  create(token: string, data: CreateProductDto) {
-    return request<ProductResponseDto>('/products', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-      body: data,
-    });
-  },
-  update(token: string, id: string, data: UpdateProductDto) {
-    return request<ProductResponseDto>(`/products/${id}`, {
-      method: 'PUT',
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-      body: data,
-    });
-  },
-  updateStock(token: string, id: string, data: { stock: number }) {
-    return request<ProductResponseDto>(`/products/${id}/stock`, {
-      method: 'PUT',
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-      body: data,
-    });
-  },
-  toggleActive(token: string, id: string) {
-    return request<ProductResponseDto>(`/products/${id}/toggle`, {
-      method: 'PUT',
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    });
-  },
-  delete(token: string, id: string) {
-    return request<ProductResponseDto>(`/products/${id}`, {
-      method: 'DELETE',
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    });
-  },
-};
-
-export const scheduleApi = {
-  getPublicSchedule() {
-    return request<PublicScheduleResponse>('/schedule/public', {
-      method: 'GET',
-    });
-  },
-  getAdminSchedule(token: string | null) {
-    return authorizedRequest(token, '/schedule/admin', {
-      method: 'GET',
-    });
-  },
-  createWindow(token: string | null, data: any) {
-    return authorizedRequest(token, '/schedule/window', {
-      method: 'POST',
-      body: JSON.stringify(data),
-    });
-  },
-  updateWindow(token: string | null, id: string, data: any) {
-    return authorizedRequest(token, `/schedule/window/${id}`, {
-      method: 'PUT',
-      body: JSON.stringify(data),
-    });
-  },
-  deleteWindow(token: string | null, id: string) {
-    return authorizedRequest(token, `/schedule/window/${id}`, {
-      method: 'DELETE',
-    });
-  },
-  createSpecial(token: string | null, data: any) {
-    return authorizedRequest(token, '/schedule/special', {
-      method: 'POST',
-      body: JSON.stringify(data),
-    });
-  },
-  updateSpecial(token: string | null, id: string, data: any) {
-    return authorizedRequest(token, `/schedule/special/${id}`, {
-      method: 'PUT',
-      body: JSON.stringify(data),
-    });
-  },
-  deleteSpecial(token: string | null, id: string) {
-    return authorizedRequest(token, `/schedule/special/${id}`, {
-      method: 'DELETE',
-    });
-  },
-};
-
-export const kitchenApi = {
-  getStatus(token: string | null) {
-    return request('/kitchen/status', {
-      method: 'GET',
-    });
-  },
-  getMetrics(token: string | null) {
-    return authorizedRequest(token, '/kitchen/metrics', {
-      method: 'GET',
-    });
-  },
-  setStatus(token: string | null, status: string) {
-    return authorizedRequest(token, '/kitchen/status', {
-      method: 'PUT',
-      body: JSON.stringify({ status }),
-    });
-  },
-};
-
-export const notificationsApi = {
-  getBanner() {
-    return request('/notifications/banner', {
-      method: 'GET',
-    });
-  },
-};
-
-export const analyticsApi = {
-  getActivitySignals() {
-    return request('/analytics/activity-signals', {
-      method: 'GET',
-    });
-  },
-  getPopularProducts() {
-    return request('/analytics/popular-products', {
-      method: 'GET',
-    });
-  },
-};
-
-export const zardasApi = {
-  getLoyaltyData(token: string | null) {
-    return authorizedRequest(token, '/zardas/loyalty', {
-      method: 'GET',
-    });
-  },
-};
-
-export const aboutApi = {
-  getAboutData() {
-    return request('/about/data', {
-      method: 'GET',
-    });
-  },
-};
+export const chatApi = {
+  history: (orderId: string) => get<any[]>(`/chat/history/${id(orderId)}`),
+  quickReplies: () => get<string[]>('/chat/quick-replies'),
+}
 
 export const paymentsApi = {
-  // Métodos de pago disponibles
-  getAvailablePaymentMethods(token: string | null, amount: number) {
-    return authorizedRequest<any>(token, `/payments/methods?amount=${amount}`, {
-      method: 'GET',
-    });
-  },
+  stripeIntent: (orderId: string) => post<{ clientSecret?: string }>('/payments/stripe/intent', { orderId }),
+}
 
-  // Stripe
-  createStripeIntent(token: string | null, orderId: string) {
-    return authorizedRequest<any>(token, '/payments/stripe/intent', {
-      method: 'POST',
-      body: JSON.stringify({ orderId }),
-    });
-  },
+export const productsApi = {
+  list: (activeOnly = false) => get<Product[]>(`/products${activeOnly ? '?activeOnly=true' : ''}`, false),
+  create: (data: Partial<Product>) => post<Product>('/products', data),
+  update: (productId: string, data: Partial<Product>) => put<Product>(`/products/${id(productId)}`, data),
+  toggle: (productId: string) => put<Product>(`/products/${id(productId)}/toggle`),
+  remove: (productId: string) => del(`/products/${id(productId)}`),
+}
 
-  // PayPal
-  createPayPalPayment(token: string | null, orderId: string) {
-    return authorizedRequest<any>(token, '/payments/paypal/create', {
-      method: 'POST',
-      body: JSON.stringify({ orderId }),
-    });
-  },
+export const scheduleApi = {
+  public: () => get<PublicSchedule>('/schedule/public', false),
+  admin: () => get<{ regular: ScheduleWindow[]; special: SpecialDay[] }>('/schedule/admin'),
+  createWindow: (data: Omit<ScheduleWindow, 'id'>) => post('/schedule/window', data),
+  updateWindow: (windowId: string, data: Partial<ScheduleWindow>) => put(`/schedule/window/${id(windowId)}`, data),
+  deleteWindow: (windowId: string) => del(`/schedule/window/${id(windowId)}`),
+  createSpecial: (data: Omit<SpecialDay, 'id'>) => post('/schedule/special', data),
+  deleteSpecial: (specialId: string) => del(`/schedule/special/${id(specialId)}`),
+}
 
-  // Bizum
-  createBizumPayment(token: string | null, orderId: string) {
-    return authorizedRequest<any>(token, '/payments/bizum/create', {
-      method: 'POST',
-      body: JSON.stringify({ orderId }),
-    });
-  },
-
-  // Efectivo
-  processCashPayment(token: string | null, orderId: string) {
-    return authorizedRequest<any>(token, '/payments/cash/process', {
-      method: 'POST',
-      body: JSON.stringify({ orderId }),
-    });
-  },
-
-  // Reembolsos
-  refundPayment(token: string | null, paymentIntentId: string, reason?: string) {
-    return authorizedRequest<any>(token, '/payments/refund', {
-      method: 'POST',
-      body: JSON.stringify({ paymentIntentId, reason }),
-    });
-  },
-
-  // Facturas
-  generateInvoice(token: string | null, orderId: string) {
-    return authorizedRequest<any>(token, `/payments/invoices/generate/${orderId}`, {
-      method: 'POST',
-    });
-  },
-
-  getInvoices(token: string | null) {
-    return authorizedRequest<any>(token, '/payments/invoices', {
-      method: 'GET',
-    });
-  },
-
-  getInvoice(token: string | null, invoiceId: string) {
-    return authorizedRequest<any>(token, `/payments/invoices/${invoiceId}`, {
-      method: 'GET',
-    });
-  },
-
-  // Estadísticas
-  getPaymentStats(token: string | null, startDate?: string, endDate?: string) {
-    const params = new URLSearchParams();
-    if (startDate) params.append('startDate', startDate);
-    if (endDate) params.append('endDate', endDate);
-    
-    return authorizedRequest<any>(token, `/payments/stats?${params.toString()}`, {
-      method: 'GET',
-    });
-  },
-
-  // Comisiones
-  getPaymentFees(token: string | null) {
-    return authorizedRequest<any>(token, '/payments/methods/fees', {
-      method: 'GET',
-    });
-  },
-
-  // Legacy method for compatibility
-  createIntent(token: string | null, orderId: string) {
-    return this.createStripeIntent(token, orderId);
-  },
-};
+export const kitchenApi = {
+  metrics: () => get<Record<string, any>>('/kitchen/metrics'),
+  setStatus: (status: string) => put<{ status: string }>('/kitchen/status', { status }),
+}
 
 export const analyticsApi = {
-  // Dashboard metrics
-  getDashboardMetrics(token: string | null, queryParams: string = '') {
-    return authorizedRequest<any>(token, `/analytics/dashboard${queryParams ? `?${queryParams}` : ''}`, {
-      method: 'GET',
-    });
-  },
-
-  // Sales reports
-  getSalesReport(token: string | null, period: string, queryParams: string = '') {
-    return authorizedRequest<any>(token, `/analytics/sales/${period}${queryParams ? `?${queryParams}` : ''}`, {
-      method: 'GET',
-    });
-  },
-
-  // Customer analytics
-  getCustomerAnalytics(token: string | null, queryParams: string = '') {
-    return authorizedRequest<any>(token, `/analytics/customers${queryParams ? `?${queryParams}` : ''}`, {
-      method: 'GET',
-    });
-  },
-
-  // Product analytics
-  getProductAnalytics(token: string | null, queryParams: string = '') {
-    return authorizedRequest<any>(token, `/analytics/products${queryParams ? `?${queryParams}` : ''}`, {
-      method: 'GET',
-    });
-  },
-
-  // Financial analytics
-  getFinancialAnalytics(token: string | null, queryParams: string = '') {
-    return authorizedRequest<any>(token, `/analytics/financial${queryParams ? `?${queryParams}` : ''}`, {
-      method: 'GET',
-    });
-  },
-
-  // Export reports
-  exportReport(token: string | null, type: string, queryParams: string = '') {
-    return authorizedRequest<any>(token, `/analytics/reports/export/${type}${queryParams ? `?${queryParams}` : ''}`, {
-      method: 'GET',
-    });
-  },
-};
+  dashboard: (query = '') => get<any>(`/analytics/dashboard${query ? `?${query}` : ''}`),
+}
 
 export const incidentsApi = {
-  // Gestión de incidencias
-  getIncidents(token: string | null, queryParams: string = '') {
-    return authorizedRequest<any>(token, `/incidents${queryParams ? `?${queryParams}` : ''}`, {
-      method: 'GET',
-    });
-  },
+  list: () => get<{ incidents: any[] }>('/incidents'),
+  setStatus: (incidentId: string, status: string, adminNotes?: string) =>
+    put(`/incidents/${id(incidentId)}/status`, { status, adminNotes }),
+}
 
-  getIncidentById(token: string | null, id: string) {
-    return authorizedRequest<any>(token, `/incidents/${id}`, {
-      method: 'GET',
-    });
-  },
-
-  createIncident(token: string | null, data: any) {
-    return authorizedRequest<any>(token, '/incidents', {
-      method: 'POST',
-      body: JSON.stringify(data),
-    });
-  },
-
-  updateIncidentStatus(token: string | null, id: string, status: string, adminNotes?: string) {
-    return authorizedRequest<any>(token, `/incidents/${id}/status`, {
-      method: 'PUT',
-      body: JSON.stringify({ status, adminNotes }),
-    });
-  },
-
-  addIncidentResponse(token: string | null, id: string, data: any) {
-    return authorizedRequest<any>(token, `/incidents/${id}/response`, {
-      method: 'POST',
-      body: JSON.stringify(data),
-    });
-  },
-
-  escalateIncident(token: string | null, id: string, reason: string) {
-    return authorizedRequest<any>(token, `/incidents/${id}/escalate`, {
-      method: 'PUT',
-      body: JSON.stringify({ reason }),
-    });
-  },
-
-  getIncidentStats(token: string | null, queryParams: string = '') {
-    return authorizedRequest<any>(token, `/incidents/stats${queryParams ? `?${queryParams}` : ''}`, {
-      method: 'GET',
-    });
-  },
-
-  autoCloseInactiveIncidents(token: string | null, hoursInactive: number) {
-    return authorizedRequest<any>(token, '/incidents/auto-close', {
-      method: 'POST',
-      body: JSON.stringify({ hoursInactive }),
-    });
-  },
-};
-
+// Estas rutas llevan el id en la URL; el backend debe comprobar que coincide con el token (o que es admin).
 export const zardasApi = {
-  getBalance(token: string | null, userId: string) {
-    return authorizedRequest<any>(token, `/zardas/${userId}/balance`, { method: 'GET' });
-  },
-  getHistory(token: string | null, userId: string) {
-    return authorizedRequest<any>(token, `/zardas/${userId}/history`, { method: 'GET' });
-  },
-  redeemZardas(token: string | null, userId: string, discountAmount: number, reason: string) {
-    return authorizedRequest<any>(token, `/zardas/${userId}/redeem`, {
-      method: 'POST',
-      body: JSON.stringify({ discountAmount, reason }),
-    });
-  },
-};
+  balance: (userId: string) => get<ZardasBalance>(`/zardas/${id(userId)}/balance`),
+  history: (userId: string) => get<ZardasEntry[]>(`/zardas/${id(userId)}/history`),
+  adjust: (userId: string, amount: number, reason: string) => post(`/zardas/${id(userId)}/adjust`, { amount, reason }),
+}

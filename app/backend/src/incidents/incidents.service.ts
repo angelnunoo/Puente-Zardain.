@@ -1,367 +1,145 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { IncidenceType } from '../../../../shared/enums';
 import { NotificationsService } from '../notifications/notifications.service';
+import { AuthUser } from '../common/decorators/auth.decorators';
+import { publicUserSelect } from '../common/utils';
+import { CreateIncidentDto, IncidentResponseDto } from './dto';
+
+const summary = {
+  user: { select: publicUserSelect },
+  order: { select: { id: true, total: true, status: true, createdAt: true } },
+} as const;
 
 @Injectable()
 export class IncidentsService {
-  private readonly logger = new Logger('IncidentsService');
+  constructor(private readonly prisma: PrismaService, private readonly notifications: NotificationsService) {}
 
-  constructor(
-    private readonly prisma: PrismaService,
-    private readonly notificationsService: NotificationsService
-  ) {}
-
-  async createIncident(data: {
-    userId: string;
-    orderId?: string;
-    type: IncidenceType;
-    description: string;
-    priority?: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
-    attachments?: string[];
-  }) {
+  async createIncident(userId: string, data: CreateIncidentDto) {
+    const order = await this.prisma.order.findFirst({ where: { id: data.orderId, userId } });
+    if (!order) throw new NotFoundException('Pedido no encontrado');
     const incident = await this.prisma.incidence.create({
       data: {
-        userId: data.userId,
+        userId,
         orderId: data.orderId,
         type: data.type,
         description: data.description,
-        priority: data.priority || 'MEDIUM',
-        status: 'OPEN',
-        attachments: data.attachments || [],
-        createdAt: new Date(),
-        updatedAt: new Date(),
+        attachments: data.attachments ?? [],
       },
-      include: {
-        user: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-            phone: true,
-          }
-        },
-        order: {
-          select: {
-            id: true,
-            total: true,
-            status: true,
-            createdAt: true,
-          }
-        }
-      }
+      include: summary,
     });
-
-    // Notificar al staff sobre nueva incidencia
-    this.notificationsService.sendError(
-      `Nueva Incidencia: ${data.type}`,
-      `Usuario ${incident.user.name} ha reportado: ${data.description}`,
-      ['admin', 'staff']
-    );
-
-    // Notificar al usuario sobre confirmación de incidencia
-    this.notificationsService.sendOrderUpdate(
-      incident.id,
-      'INCIDENT_CREATED',
-      'Hemos recibido tu incidencia y la estamos procesando',
-      incident.userId
-    );
-
-    this.logger.log(`Incident created: ${incident.id} by user ${data.userId}`);
+    this.notifications.sendToAdmins('warning', `Nueva incidencia: ${data.type}`, data.description);
     return incident;
   }
 
-  async getIncidents(filters: {
-    status?: string;
-    type?: IncidenceType;
-    priority?: string;
-    userId?: string;
-    page?: number;
-    limit?: number;
-  } = {}) {
-    const { page = 1, limit = 20, ...otherFilters } = filters;
-    const skip = (page - 1) * limit;
-
-    const where = {
-      ...otherFilters,
+  async getIncidents(filters: { status?: string; type?: string; priority?: string; userId?: string }, page: number, limit: number) {
+    const where: Prisma.IncidenceWhereInput = {
       ...(filters.userId && { userId: filters.userId }),
       ...(filters.status && { status: filters.status }),
       ...(filters.type && { type: filters.type }),
       ...(filters.priority && { priority: filters.priority }),
     };
-
     const [incidents, total] = await Promise.all([
       this.prisma.incidence.findMany({
-        where,
-        include: {
-          user: {
-            select: {
-              id: true,
-              name: true,
-              email: true,
-              phone: true,
-            }
-          },
-          order: {
-            select: {
-              id: true,
-              total: true,
-              status: true,
-              createdAt: true,
-            }
-          }
-        },
-        orderBy: {
-          createdAt: 'desc'
-        },
-        skip,
-        take: limit,
+        where, include: summary, orderBy: { createdAt: 'desc' }, skip: (page - 1) * limit, take: limit,
       }),
-      this.prisma.incidence.count({ where })
+      this.prisma.incidence.count({ where }),
     ]);
-
-    return {
-      incidents,
-      total,
-      page,
-      limit,
-      totalPages: Math.ceil(total / limit)
-    };
+    return { incidents, total, page, limit, totalPages: Math.ceil(total / limit) };
   }
 
-  async getIncidentById(id: string) {
-    const incident = await this.prisma.incidence.findUnique({
-      where: { id },
+  async getIncidentById(id: string, user: AuthUser) {
+    const isAdmin = user.role === 'ADMIN';
+    const incident = await this.prisma.incidence.findFirst({
+      where: { id, ...(!isAdmin && { userId: user.userId }) },
       include: {
-        user: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-            phone: true,
-          }
-        },
-        order: {
-          select: {
-            id: true,
-            total: true,
-            status: true,
-            createdAt: true,
-            items: {
-              include: {
-                product: true
-              }
-            }
-          }
-        }
-      }
+        ...summary,
+        responses: { where: isAdmin ? {} : { isInternal: false }, orderBy: { createdAt: 'asc' } },
+      },
     });
-
-    if (!incident) {
-      throw new Error('Incident not found');
-    }
-
-    return incident;
+    if (!incident) throw new NotFoundException('Incidencia no encontrada');
+    if (isAdmin) return incident;
+    const { adminNotes, escalationReason, ...visible } = incident;
+    return visible;
   }
 
-  async updateIncidentStatus(id: string, status: string, adminNotes?: string) {
+  private notifyOwner(userId: string, message: string) {
+    this.notifications.sendBroadcast('info', 'Tu incidencia', message, [userId]);
+  }
+
+  async updateIncidentStatus(id: string, status: string, adminId: string, adminNotes?: string) {
+    const done = status === 'RESOLVED' || status === 'CLOSED';
     const incident = await this.prisma.incidence.update({
       where: { id },
       data: {
         status,
         adminNotes,
-        updatedAt: new Date(),
-        resolvedAt: status === 'RESOLVED' ? new Date() : undefined,
+        resolved: done,
+        resolvedAt: done ? new Date() : null,
+        resolvedBy: done ? adminId : null,
       },
-      include: {
-        user: true
-      }
+      include: summary,
     });
-
-    // Notificar al usuario sobre actualización
-    const statusMessages = {
-      'IN_PROGRESS': 'Tu incidencia está siendo procesada',
-      'RESOLVED': 'Tu incidencia ha sido resuelta',
-      'CLOSED': 'Tu incidencia ha sido cerrada',
-      'REJECTED': 'Tu incidencia ha sido rechazada'
-    };
-
-    const message = statusMessages[status as keyof typeof statusMessages] || 'Tu incidencia ha sido actualizada';
-    
-    this.notificationsService.sendOrderUpdate(
-      id,
-      'INCIDENT_UPDATED',
-      message,
-      incident.userId
-    );
-
-    this.logger.log(`Incident ${id} updated to status: ${status}`);
+    this.notifyOwner(incident.userId, 'Tu incidencia ha cambiado de estado');
     return incident;
   }
 
-  async addIncidentResponse(id: string, response: {
-    message: string;
-    isInternal?: boolean;
-    attachments?: string[];
-  }) {
+  async addIncidentResponse(id: string, response: IncidentResponseDto) {
     const incident = await this.prisma.incidence.update({
       where: { id },
       data: {
         status: 'IN_PROGRESS',
-        updatedAt: new Date(),
         responses: {
           create: {
             message: response.message,
-            isInternal: response.isInternal || false,
-            attachments: response.attachments || [],
-            createdAt: new Date(),
-          }
-        }
+            isInternal: response.isInternal ?? false,
+            attachments: response.attachments ?? [],
+          },
+        },
       },
-      include: {
-        user: true
-      }
+      include: { ...summary, responses: true },
     });
-
-    // Notificar al usuario sobre nueva respuesta
-    if (!response.isInternal) {
-      this.notificationsService.sendOrderUpdate(
-        id,
-        'INCIDENT_RESPONSE',
-        'Hay una nueva respuesta en tu incidencia',
-        incident.userId
-      );
-    }
-
-    this.logger.log(`Response added to incident ${id}`);
+    if (!response.isInternal) this.notifyOwner(incident.userId, 'Hay una nueva respuesta en tu incidencia');
     return incident;
   }
 
   async getIncidentStats(startDate?: Date, endDate?: Date) {
-    const dateFilter = {
-      createdAt: {
-        ...(startDate && { gte: startDate }),
-        ...(endDate && { lte: endDate })
-      }
+    const rows = await this.prisma.incidence.findMany({
+      where: { createdAt: { ...(startDate && { gte: startDate }), ...(endDate && { lte: endDate }) } },
+      select: { type: true, status: true, priority: true, createdAt: true, resolvedAt: true },
+    });
+    const count = (key: 'type' | 'status' | 'priority') => {
+      const map = new Map<string, number>();
+      rows.forEach((r) => map.set(r[key], (map.get(r[key]) ?? 0) + 1));
+      return [...map].map(([value, n]) => ({ [key]: value, count: n }));
     };
-
-    const [
-      totalIncidents,
-      incidentsByType,
-      incidentsByStatus,
-      incidentsByPriority,
-      resolutionTime
-    ] = await Promise.all([
-      this.prisma.incidence.count({ where: dateFilter }),
-      
-      this.prisma.incidence.groupBy({
-        by: ['type'],
-        where: dateFilter,
-        _count: { type: true }
-      }),
-      
-      this.prisma.incidence.groupBy({
-        by: ['status'],
-        where: dateFilter,
-        _count: { status: true }
-      }),
-      
-      this.prisma.incidence.groupBy({
-        by: ['priority'],
-        where: dateFilter,
-        _count: { priority: true }
-      }),
-      
-      this.prisma.incidence.aggregate({
-        where: {
-          ...dateFilter,
-          resolvedAt: { not: null }
-        },
-        _avg: {
-          resolvedAt: true
-        }
-      })
-    ]);
-
-    const averageResolutionTime = resolutionTime._avg.resolvedAt 
-      ? this.calculateAverageResolutionTime(startDate || new Date(), resolutionTime._avg.resolvedAt)
+    const resolved = rows.filter((r) => r.resolvedAt);
+    const hours = resolved.length
+      ? Math.floor(resolved.reduce((s, r) => s + (r.resolvedAt!.getTime() - r.createdAt.getTime()), 0) / resolved.length / 3_600_000)
       : null;
-
     return {
-      totalIncidents,
-      incidentsByType: incidentsByType.map(item => ({
-        type: item.type,
-        count: item._count.type
-      })),
-      incidentsByStatus: incidentsByStatus.map(item => ({
-        status: item.status,
-        count: item._count.status
-      })),
-      incidentsByPriority: incidentsByPriority.map(item => ({
-        priority: item.priority,
-        count: item._count.priority
-      })),
-      averageResolutionTime
+      totalIncidents: rows.length,
+      incidentsByType: count('type'),
+      incidentsByStatus: count('status'),
+      incidentsByPriority: count('priority'),
+      averageResolutionTime: hours === null ? null : hours >= 24 ? `${Math.floor(hours / 24)} días ${hours % 24} horas` : `${hours} horas`,
     };
   }
 
   async escalateIncident(id: string, reason: string) {
     const incident = await this.prisma.incidence.update({
       where: { id },
-      data: {
-        priority: 'URGENT',
-        status: 'ESCALATED',
-        escalationReason: reason,
-        escalatedAt: new Date(),
-        updatedAt: new Date(),
-      },
-      include: {
-        user: true
-      }
+      data: { priority: 'URGENT', status: 'ESCALATED', escalationReason: reason, escalatedAt: new Date() },
+      include: summary,
     });
-
-    // Notificar a administradores sobre escalada
-    this.notificationsService.sendError(
-      'INCIDENCIA ESCALADA',
-      `Incidencia ${id} escalada por: ${reason}`,
-      ['admin']
-    );
-
-    this.logger.warn(`Incident ${id} escalated: ${reason}`);
+    this.notifications.sendToAdmins('error', 'Incidencia escalada', `Incidencia ${id}: ${reason}`);
     return incident;
   }
 
-  async autoCloseInactiveIncidents(hoursInactive: number = 72) {
-    const cutoffTime = new Date();
-    cutoffTime.setHours(cutoffTime.getHours() - hoursInactive);
-
-    const inactiveIncidents = await this.prisma.incidence.updateMany({
-      where: {
-        status: 'OPEN',
-        updatedAt: {
-          lt: cutoffTime
-        }
-      },
-      data: {
-        status: 'CLOSED',
-        adminNotes: 'Cerrado automáticamente por inactividad',
-        resolvedAt: new Date(),
-        updatedAt: new Date(),
-      }
+  autoCloseInactiveIncidents(hoursInactive = 72) {
+    return this.prisma.incidence.updateMany({
+      where: { status: 'OPEN', updatedAt: { lt: new Date(Date.now() - hoursInactive * 3_600_000) } },
+      data: { status: 'CLOSED', adminNotes: 'Cerrado automáticamente por inactividad', resolved: true, resolvedAt: new Date() },
     });
-
-    this.logger.log(`Auto-closed ${inactiveIncidents.count} inactive incidents`);
-    return inactiveIncidents;
-  }
-
-  private calculateAverageResolutionTime(startDate: Date, avgDate: Date): string {
-    const diffMs = avgDate.getTime() - startDate.getTime();
-    const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
-    const diffDays = Math.floor(diffHours / 24);
-    
-    if (diffDays > 0) {
-      return `${diffDays} días ${diffHours % 24} horas`;
-    }
-    return `${diffHours} horas`;
   }
 }

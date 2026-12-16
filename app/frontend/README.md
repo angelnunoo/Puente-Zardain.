@@ -1,38 +1,28 @@
-# Frontend - Puente de Zardain
+# Frontend - Puente de Zardaín
 
-Aplicación Next.js para clientes y panel admin.
+Next.js 13 (App Router), React 18 y Tailwind 3.
 
-## Páginas
+## Arranque
 
-- `/`: Home
-- `/login`: Iniciar sesión
-- `/register`: Registrarse
-- `/menu`: Carta digital
-- `/cart`: Carrito
-- `/admin`: Panel administrativo
-
-## Características
-
-- Responsive design (PC + móvil + tablet)
-- Autenticación con JWT
-- Comunicación en tiempo real con Socket.IO
-- Tailwind CSS para estilos
-
-## Instalación
+Desde la carpeta `app`:
 
 ```bash
-npm install
+npm run dev -w frontend
 ```
 
-## Desarrollo
+Variables en `.env.local` (ver `.env.example`). El backend publica bajo `/api/v1`;
+si `NEXT_PUBLIC_API_URL` solo indica el host, se añade automáticamente.
 
-```bash
-npm run dev
-```
+## Carta
 
-## Producción
+- Con backend: se muestran sus productos (las categorías de bebidas se ocultan) y se puede pedir.
+- Sin backend o sin productos: se muestra la carta publicada (`src/lib/carta.ts`), sin pedidos online.
 
-```bash
-npm run build
-npm run start
-```
+## Estructura
+
+- `src/lib`: cliente de la API, sesión, tipos y carta.
+- `src/context`: sesión, carrito (local al navegador) y avisos.
+- `src/components`: cabecera, pie, puente animado y estados comunes.
+- `src/app/admin`: gestión; el acceso se comprueba contra `/auth/profile`.
+
+Las animaciones se desactivan con `prefers-reduced-motion`.

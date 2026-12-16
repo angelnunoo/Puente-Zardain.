@@ -1,63 +1,72 @@
-import { Body, Controller, Post, UnauthorizedException, UseGuards, Request } from '@nestjs/common';
+import { Body, Controller, HttpCode, Post, Req, UseGuards } from '@nestjs/common';
 import { AuthService } from './auth.service';
-import { JwtAuthGuard } from './jwt-auth.guard';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 import { PasswordResetRequestDto } from './dto/password-reset-request.dto';
 import { PasswordResetDto } from './dto/password-reset.dto';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { VerifyPhoneDto } from './dto/verify-phone.dto';
+import { Public } from '../common/decorators/auth.decorators';
+import { AuthRateLimitGuard } from '../common/guards/auth-rate-limit.guard';
 
 @Controller('auth')
+@UseGuards(AuthRateLimitGuard)
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
+  @Public()
   @Post('register')
-  async register(@Body() body: RegisterDto, @Request() req: any) {
-    const ip = req.ip || req.connection?.remoteAddress;
-    return this.authService.register(body, ip);
+  register(@Body() body: RegisterDto, @Req() req: any) {
+    return this.authService.register(body, req.ip);
   }
 
+  @Public()
   @Post('login')
-  async login(@Body() body: LoginDto) {
+  @HttpCode(200)
+  login(@Body() body: LoginDto) {
     return this.authService.login(body.email, body.password);
   }
 
+  @Public()
   @Post('refresh')
-  async refresh(@Body() body: RefreshTokenDto) {
-    return this.authService.refreshToken(body.refreshToken);
+  @HttpCode(200)
+  refresh(@Body() body: RefreshTokenDto) {
+    return this.authService.refreshToken(body.refreshToken ?? body.refresh_token ?? '');
   }
 
+  @Public()
   @Post('logout')
-  async logout(@Body() body: RefreshTokenDto) {
-    return this.authService.logout(body.refreshToken);
+  @HttpCode(200)
+  logout(@Body() body: RefreshTokenDto) {
+    return this.authService.logout(body.refreshToken ?? body.refresh_token ?? '');
   }
 
+  @Public()
   @Post('password-reset/request')
-  async requestPasswordReset(@Body() body: PasswordResetRequestDto) {
+  @HttpCode(200)
+  requestPasswordReset(@Body() body: PasswordResetRequestDto) {
     return this.authService.requestPasswordReset(body.email);
   }
 
+  @Public()
   @Post('password-reset/confirm')
-  async resetPassword(@Body() body: PasswordResetDto) {
+  @HttpCode(200)
+  resetPassword(@Body() body: PasswordResetDto) {
     return this.authService.resetPassword(body.token, body.newPassword);
   }
 
-  @UseGuards(JwtAuthGuard)
   @Post('phone/verify')
-  async verifyPhone(@Request() req: any, @Body() body: VerifyPhoneDto) {
+  verifyPhone(@Req() req: any, @Body() body: VerifyPhoneDto) {
     return this.authService.verifyPhoneCode(req.user.userId, body.code);
   }
 
-  @UseGuards(JwtAuthGuard)
   @Post('phone/request')
-  async requestPhoneVerification(@Request() req: any) {
+  requestPhoneVerification(@Req() req: any) {
     return this.authService.sendPhoneVerification(req.user.userId);
   }
 
-  @UseGuards(JwtAuthGuard)
   @Post('profile')
-  getProfile(@Request() req: any) {
+  getProfile(@Req() req: any) {
     return req.user;
   }
 }

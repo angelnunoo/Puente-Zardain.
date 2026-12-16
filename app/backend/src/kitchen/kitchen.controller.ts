@@ -1,11 +1,11 @@
-import { Body, Controller, Get, Put, UseGuards } from '@nestjs/common';
+import { Public } from '../common/decorators/auth.decorators';
+import { SetKitchenStatusDto } from './dto';
+import { Body, Controller, Get, Put } from '@nestjs/common';
 import { KitchenService } from './kitchen.service';
 import { OrdersService } from '../orders/orders.service';
 import { ScheduleService } from '../schedule/schedule.service';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/guards/roles.decorator';
-import { Role } from '../../../shared/enums';
+import { Role } from '../common/enums';
 
 @Controller('kitchen')
 export class KitchenController {
@@ -15,6 +15,7 @@ export class KitchenController {
     private scheduleService: ScheduleService,
   ) {}
 
+  @Public()
   @Get('status')
   getStatus() {
     const kitchenStatus = this.kitchenService.getStatus();
@@ -58,8 +59,6 @@ export class KitchenController {
       estimatedTime
     };
   }
-
-  @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.ADMIN)
   @Get('metrics')
   async getMetrics() {
@@ -68,15 +67,13 @@ export class KitchenController {
 
     return {
       kitchenStatus: this.kitchenService.getStatus(),
-      scheduleStatus: schedule.status,
+      scheduleStatus: schedule.isOpenNow ? 'open' : 'closed',
       ...ordersMetrics,
     };
   }
-
-  @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.ADMIN)
   @Put('status')
-  setStatus(@Body() body: { status: string }) {
+  setStatus(@Body() body: SetKitchenStatusDto) {
     this.kitchenService.setStatus(body.status);
     return { status: this.kitchenService.getStatus() };
   }

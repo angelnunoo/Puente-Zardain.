@@ -1,3 +1,6 @@
+import { ScheduleWindow, SpecialSchedule } from '@prisma/client';
+import { CreateScheduleWindowDto } from './dto/window.dto';
+import { CreateSpecialScheduleDto } from './dto/special.dto';
 /**
  * SCHEDULE REPOSITORY
  * Acceso a datos de horarios desde la base de datos
@@ -5,8 +8,6 @@
 
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { ScheduleWindowDto, SpecialScheduleDto } from '../../../shared/dtos';
-import { IScheduleWindow, ISpecialSchedule } from '../../../shared/interfaces';
 
 @Injectable()
 export class ScheduleRepository {
@@ -14,19 +15,19 @@ export class ScheduleRepository {
 
   // ==================== HORARIOS REGULARES ====================
 
-  async findAllRegularSchedules(): Promise<IScheduleWindow[]> {
+  async findAllRegularSchedules(): Promise<ScheduleWindow[]> {
     return this.prisma.scheduleWindow.findMany({
       orderBy: [{ dayOfWeek: 'asc' }, { shift: 'asc' }],
     });
   }
 
-  async findByDayAndShift(dayOfWeek: number, shift: number): Promise<IScheduleWindow | null> {
+  async findByDayAndShift(dayOfWeek: number, shift: number): Promise<ScheduleWindow | null> {
     return this.prisma.scheduleWindow.findFirst({
       where: { dayOfWeek, shift },
     });
   }
 
-  async createScheduleWindow(data: ScheduleWindowDto): Promise<IScheduleWindow> {
+  async createScheduleWindow(data: CreateScheduleWindowDto): Promise<ScheduleWindow> {
     return this.prisma.scheduleWindow.create({
       data: {
         dayOfWeek: data.dayOfWeek,
@@ -41,8 +42,8 @@ export class ScheduleRepository {
 
   async updateScheduleWindow(
     id: string,
-    data: Partial<ScheduleWindowDto>,
-  ): Promise<IScheduleWindow> {
+    data: Partial<CreateScheduleWindowDto>,
+  ): Promise<ScheduleWindow> {
     return this.prisma.scheduleWindow.update({
       where: { id },
       data: {
@@ -56,7 +57,7 @@ export class ScheduleRepository {
     });
   }
 
-  async deleteScheduleWindow(id: string): Promise<IScheduleWindow> {
+  async deleteScheduleWindow(id: string): Promise<ScheduleWindow> {
     return this.prisma.scheduleWindow.delete({
       where: { id },
     });
@@ -64,13 +65,13 @@ export class ScheduleRepository {
 
   // ==================== HORARIOS ESPECIALES ====================
 
-  async findAllSpecialSchedules(): Promise<ISpecialSchedule[]> {
+  async findAllSpecialSchedules(): Promise<SpecialSchedule[]> {
     return this.prisma.specialSchedule.findMany({
       orderBy: { date: 'asc' },
     });
   }
 
-  async findSpecialScheduleByDate(date: Date): Promise<ISpecialSchedule | null> {
+  async findSpecialScheduleByDate(date: Date): Promise<SpecialSchedule | null> {
     const startOfDay = new Date(date);
     startOfDay.setHours(0, 0, 0, 0);
     const endOfDay = new Date(date);
@@ -86,7 +87,7 @@ export class ScheduleRepository {
     });
   }
 
-  async findUpcomingSpecialSchedules(days: number = 30): Promise<ISpecialSchedule[]> {
+  async findUpcomingSpecialSchedules(days: number = 30): Promise<SpecialSchedule[]> {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
@@ -104,7 +105,7 @@ export class ScheduleRepository {
     });
   }
 
-  async createSpecialSchedule(data: SpecialScheduleDto): Promise<ISpecialSchedule> {
+  async createSpecialSchedule(data: CreateSpecialScheduleDto): Promise<SpecialSchedule> {
     const date = new Date(data.date);
     date.setHours(0, 0, 0, 0);
 
@@ -121,8 +122,8 @@ export class ScheduleRepository {
 
   async updateSpecialSchedule(
     id: string,
-    data: Partial<SpecialScheduleDto>,
-  ): Promise<ISpecialSchedule> {
+    data: Partial<CreateSpecialScheduleDto>,
+  ): Promise<SpecialSchedule> {
     const updateData: any = {};
     if (data.date) {
       const date = new Date(data.date);
@@ -132,6 +133,10 @@ export class ScheduleRepository {
     if (data.openTime) updateData.openTime = data.openTime;
     if (data.closeTime) updateData.closeTime = data.closeTime;
     if (data.isClosed !== undefined) updateData.isClosed = data.isClosed;
+    if (data.isClosed) {
+      updateData.openTime = null;
+      updateData.closeTime = null;
+    }
     if (data.note) updateData.note = data.note;
 
     return this.prisma.specialSchedule.update({
@@ -140,24 +145,9 @@ export class ScheduleRepository {
     });
   }
 
-  async deleteSpecialSchedule(id: string): Promise<ISpecialSchedule> {
+  async deleteSpecialSchedule(id: string): Promise<SpecialSchedule> {
     return this.prisma.specialSchedule.delete({
       where: { id },
     });
-  }
-}
-    return this.prisma.scheduleWindow.delete({ where: { id } });
-  }
-
-  async createSpecial(data: Parameters<PrismaService['specialSchedule']['create']>[0]) {
-    return this.prisma.specialSchedule.create(data);
-  }
-
-  async updateSpecial(id: string, data: Parameters<PrismaService['specialSchedule']['update']>[0]['data']) {
-    return this.prisma.specialSchedule.update({ where: { id }, data });
-  }
-
-  async deleteSpecial(id: string) {
-    return this.prisma.specialSchedule.delete({ where: { id } });
   }
 }

@@ -1,9 +1,4 @@
-/**
- * APP MODULE
- * Módulo raíz de la aplicación con todos los módulos
- */
-
-import { Module, MiddlewareConsumer, NestModule } from '@nestjs/common';
+import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ConfigModule } from './config/config.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { CommonModule } from './common/common.module';
@@ -22,6 +17,7 @@ import { NotificationsModule } from './notifications/notifications.module';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { IncidentsModule } from './incidents/incidents.module';
 import { GamificationModule } from './gamification/gamification.module';
+import { AboutController } from './about/about.controller';
 import { LoggingMiddleware } from './common/middleware/logging.middleware';
 
 @Module({
@@ -45,6 +41,7 @@ import { LoggingMiddleware } from './common/middleware/logging.middleware';
     IncidentsModule,
     GamificationModule,
   ],
+  controllers: [AboutController],
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {

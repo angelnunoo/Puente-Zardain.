@@ -1,215 +1,118 @@
 'use client'
 
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { useAuth } from './AuthContext'
-import { cartApi } from '../lib/api'
+import { createContext, useCallback, useContext, useEffect, useState } from 'react'
 
-interface CartItem {
+export type CartLine = {
+  key: string
   productId: string
   name: string
+  // Precio orientativo para pintar el carrito; el importe real lo calcula el servidor.
   price: number
   quantity: number
-  customizations?: string
+  option?: string
+  note?: string
 }
 
-interface CartContextValue {
-  items: CartItem[]
-  addItem: (item: Omit<CartItem, 'quantity'>) => void
-  removeItem: (productId: string, customizations?: string) => void
-  updateQuantity: (productId: string, quantity: number, customizations?: string) => void
-  clearCart: () => void
+type CartValue = {
+  ready: boolean
+  lines: CartLine[]
+  count: number
   total: number
-  itemCount: number
-  checkout: (data: { deliveryAddress?: string; notes?: string }) => Promise<{ orderId: string; total: number }>
-  getOrders: () => Promise<any[]>
-  getOrder: (orderId: string) => Promise<any>
+  add: (item: { productId: string; name: string; price: number; option?: string }) => void
+  setQuantity: (key: string, quantity: number) => void
+  setNote: (key: string, note: string) => void
+  clear: () => void
 }
 
-const CartContext = createContext<CartContextValue | undefined>(undefined)
+const STORAGE_KEY = 'pz-cart'
+const MAX = 50
+const CartContext = createContext<CartValue | undefined>(undefined)
 
-const CART_STORAGE_KEY = 'cart'
-
-function getStorageCart(): CartItem[] {
-  if (typeof window === 'undefined') return []
-  const stored = window.localStorage.getItem(CART_STORAGE_KEY)
-  if (!stored) return []
-
+function load(): CartLine[] {
   try {
-    return JSON.parse(stored) as CartItem[]
+    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]')
+    if (!Array.isArray(raw)) return []
+    return raw.filter(
+      (l) =>
+        l && typeof l.key === 'string' && typeof l.productId === 'string' && typeof l.name === 'string' &&
+        Number.isFinite(l.price) && Number.isInteger(l.quantity) && l.quantity > 0 && l.quantity <= MAX,
+    )
   } catch {
     return []
   }
 }
 
-function mergeCarts(localItems: CartItem[], remoteItems: CartItem[]) {
-  const merged = new Map<string, CartItem>()
-
-  const add = (item: CartItem) => {
-    const key = `${item.productId}:${item.customizations || ''}`
-    const existing = merged.get(key)
-    if (existing) {
-      merged.set(key, {
-        ...existing,
-        quantity: existing.quantity + item.quantity,
-      })
-    } else {
-      merged.set(key, { ...item })
-    }
+// Une las líneas del mismo producto: el backend espera un producto por línea.
+export function toOrderItems(lines: CartLine[]) {
+  const byProduct = new Map<string, { quantity: number; notes: string[] }>()
+  for (const line of lines) {
+    const entry = byProduct.get(line.productId) ?? { quantity: 0, notes: [] }
+    entry.quantity += line.quantity
+    const detail = [line.option, line.note?.trim()].filter(Boolean).join(', ')
+    if (detail) entry.notes.push(`${line.quantity}x ${detail}`)
+    byProduct.set(line.productId, entry)
   }
-
-  localItems.forEach(add)
-  remoteItems.forEach(add)
-
-  return Array.from(merged.values())
+  return Array.from(byProduct, ([productId, v]) => ({
+    productId,
+    quantity: v.quantity,
+    ...(v.notes.length ? { customizations: v.notes.join(' | ') } : {}),
+  }))
 }
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
-  const { token, loading } = useAuth()
-  const [items, setItems] = useState<CartItem[]>([])
-  const [remoteLoaded, setRemoteLoaded] = useState(false)
-  const isMounted = useRef(false)
+  const [lines, setLines] = useState<CartLine[]>([])
+  const [ready, setReady] = useState(false)
 
   useEffect(() => {
-    setItems(getStorageCart())
-    isMounted.current = true
+    setLines(load())
+    setReady(true)
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === STORAGE_KEY) setLines(load())
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
   }, [])
 
-  useEffect(() => {
-    if (!isMounted.current) return
-    window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items))
-  }, [items])
-
-  useEffect(() => {
-    const fetchRemoteCart = async () => {
-      if (!token) {
-        setRemoteLoaded(true)
-        return
-      }
-
+  const update = useCallback((fn: (prev: CartLine[]) => CartLine[]) => {
+    setLines((prev) => {
+      const next = fn(prev)
       try {
-        const remoteCart = await cartApi.getCart(token)
-        const remoteItems = remoteCart?.items?.map((item: any) => ({
-          productId: item.productId,
-          quantity: item.quantity,
-          customizations: item.customizations,
-          name: item.product?.name ?? '',
-          price: item.product?.price ?? 0,
-        })) || []
-
-        const mergedItems = mergeCarts(getStorageCart(), remoteItems)
-        setItems(mergedItems)
-        await cartApi.updateCart(token, { items: mergedItems })
-      } catch (error) {
-        console.error('Error sincronizando carrito:', error)
-      } finally {
-        setRemoteLoaded(true)
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
+      } catch {
+        // Sin almacenamiento el carrito dura lo que dure la pestaña.
       }
-    }
+      return next
+    })
+  }, [])
 
-    if (!loading) {
-      fetchRemoteCart()
-    }
-  }, [token, loading])
-
-  useEffect(() => {
-    if (!token || !remoteLoaded) return
-    const syncCart = async () => {
-      try {
-        await cartApi.updateCart(token, { items })
-      } catch (error) {
-        console.error('Error enviando carrito al backend:', error)
-      }
-    }
-    syncCart()
-  }, [token, items, remoteLoaded])
-
-  const value = useMemo(
-    () => ({
-      items,
-      addItem(item: Omit<CartItem, 'quantity'>) {
-        setItems((prev) => {
-          const key = `${item.productId}:${item.customizations || ''}`
-          const existing = prev.find((i) => `${i.productId}:${i.customizations || ''}` === key)
-          if (existing) {
-            return prev.map((i) =>
-              `${i.productId}:${i.customizations || ''}` === key
-                ? { ...i, quantity: i.quantity + 1 }
-                : i
-            )
-          }
-          return [...prev, { ...item, quantity: 1 }]
-        })
-      },
-      removeItem(productId: string, customizations?: string) {
-        const key = `${productId}:${customizations || ''}`
-        setItems((prev) => prev.filter((i) => `${i.productId}:${i.customizations || ''}` !== key))
-      },
-      updateQuantity(productId: string, quantity: number, customizations?: string) {
-        const key = `${productId}:${customizations || ''}`
-        if (quantity <= 0) {
-          setItems((prev) => prev.filter((i) => `${i.productId}:${i.customizations || ''}` !== key))
-        } else {
-          setItems((prev) =>
-            prev.map((i) =>
-              `${i.productId}:${i.customizations || ''}` === key ? { ...i, quantity } : i
-            )
-          )
-        }
-      },
-      clearCart() {
-        setItems([])
-      },
-      async checkout(data: { deliveryAddress?: string; notes?: string }) {
-        const { token } = useAuth()
-        if (!token) throw new Error('Authentication required')
-        
-        try {
-          const result = await cartApi.checkout(data, token)
-          setItems([])
-          return result
-        } catch (error) {
-          throw error
-        }
-      },
-      async getOrders() {
-        const { token } = useAuth()
-        if (!token) return []
-        
-        try {
-          return await cartApi.getOrders(token)
-        } catch (error) {
-          console.error('Error fetching orders:', error)
-          return []
-        }
-      },
-      async getOrder(orderId: string) {
-        const { token } = useAuth()
-        if (!token) return null
-        
-        try {
-          return await cartApi.getOrder(orderId, token)
-        } catch (error) {
-          console.error('Error fetching order:', error)
-          return null
-        }
-      },
-      get total() {
-        return items.reduce((sum, item) => sum + item.price * item.quantity, 0)
-      },
-      get itemCount() {
-        return items.reduce((sum, item) => sum + item.quantity, 0)
-      },
-    }),
-    [items]
-  )
+  const value: CartValue = {
+    ready,
+    lines,
+    count: lines.reduce((s, l) => s + l.quantity, 0),
+    total: lines.reduce((s, l) => s + l.price * l.quantity, 0),
+    add: ({ productId, name, price, option }) => {
+      const key = `${productId}|${option ?? ''}`
+      update((prev) =>
+        prev.some((l) => l.key === key)
+          ? prev.map((l) => (l.key === key ? { ...l, quantity: Math.min(MAX, l.quantity + 1) } : l))
+          : [...prev, { key, productId, name, price, option, quantity: 1 }],
+      )
+    },
+    setQuantity: (key, quantity) =>
+      update((prev) =>
+        quantity <= 0
+          ? prev.filter((l) => l.key !== key)
+          : prev.map((l) => (l.key === key ? { ...l, quantity: Math.min(MAX, quantity) } : l)),
+      ),
+    setNote: (key, note) => update((prev) => prev.map((l) => (l.key === key ? { ...l, note } : l))),
+    clear: () => update(() => []),
+  }
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>
 }
 
 export function useCart() {
   const context = useContext(CartContext)
-  if (!context) {
-    throw new Error('useCart must be used within CartProvider')
-  }
+  if (!context) throw new Error('useCart debe usarse dentro de CartProvider')
   return context
 }

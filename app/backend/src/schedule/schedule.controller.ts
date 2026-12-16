@@ -1,9 +1,8 @@
-import { Body, Controller, Delete, Get, Param, Post, Put, UseGuards } from '@nestjs/common';
+import { Public } from '../common/decorators/auth.decorators';
+import { Body, Controller, Delete, Get, Param, Post, Put } from '@nestjs/common';
 import { ScheduleService } from './schedule.service';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/guards/roles.decorator';
-import { Role } from '../../../shared/enums';
+import { Role } from '../common/enums';
 import { CreateScheduleWindowDto, UpdateScheduleWindowDto } from './dto/window.dto';
 import { CreateSpecialScheduleDto, UpdateSpecialScheduleDto } from './dto/special.dto';
 
@@ -11,54 +10,52 @@ import { CreateSpecialScheduleDto, UpdateSpecialScheduleDto } from './dto/specia
 export class ScheduleController {
   constructor(private readonly scheduleService: ScheduleService) {}
 
+  @Public()
   @Get('public')
-  getPublicSchedule() {
-    return this.scheduleService.getPublicSchedule();
+  async getPublicSchedule() {
+    const hours = await this.scheduleService.getPublicSchedule();
+    return {
+      ...hours,
+      windows: hours.regular,
+      specials: hours.special,
+      status: {
+        open: hours.isOpenNow,
+        reason: hours.isOpenNow ? 'Abierto' : 'Cerrado',
+        nextOpen: hours.nextOpenTime ?? null,
+      },
+    };
   }
-
-  @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.ADMIN)
   @Get('admin')
-  getAdminSchedule() {
-    return this.scheduleService.getAdminSchedule();
+  async getAdminSchedule() {
+    const data = await this.scheduleService.getAdminSchedule();
+    return { ...data, windows: data.regular, specials: data.special };
   }
-
-  @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.ADMIN)
   @Post('window')
   createWindow(@Body() payload: CreateScheduleWindowDto) {
     return this.scheduleService.createWindow(payload);
   }
-
-  @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.ADMIN)
   @Put('window/:id')
   updateWindow(@Param('id') id: string, @Body() payload: UpdateScheduleWindowDto) {
     return this.scheduleService.updateWindow(id, payload);
   }
-
-  @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.ADMIN)
   @Delete('window/:id')
   deleteWindow(@Param('id') id: string) {
     return this.scheduleService.deleteWindow(id);
   }
-
-  @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.ADMIN)
   @Post('special')
   createSpecial(@Body() payload: CreateSpecialScheduleDto) {
     return this.scheduleService.createSpecial(payload);
   }
-
-  @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.ADMIN)
   @Put('special/:id')
   updateSpecial(@Param('id') id: string, @Body() payload: UpdateSpecialScheduleDto) {
     return this.scheduleService.updateSpecial(id, payload);
   }
-
-  @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.ADMIN)
   @Delete('special/:id')
   deleteSpecial(@Param('id') id: string) {

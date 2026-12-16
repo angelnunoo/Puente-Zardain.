@@ -80,7 +80,7 @@ describe('ScheduleService Integration - Order Blocking', () => {
         isOpenNow: true,
         nextCloseTime: new Date('2026-05-05T14:00:00Z')
       };
-      restaurantService.getRestaurantHours.mockResolvedValue(openHours);
+      restaurantService.getRestaurantHours.mockResolvedValue(openHours as any);
 
       // Act
       const result = await service.assertOpenForOrders();
@@ -98,7 +98,7 @@ describe('ScheduleService Integration - Order Blocking', () => {
         isOpenNow: false,
         nextOpenTime: undefined
       };
-      restaurantService.getRestaurantHours.mockResolvedValue(closedHours);
+      restaurantService.getRestaurantHours.mockResolvedValue(closedHours as any);
 
       // Act & Assert
       await expect(service.assertOpenForOrders()).rejects.toThrow(BadRequestException);
@@ -114,13 +114,11 @@ describe('ScheduleService Integration - Order Blocking', () => {
         isOpenNow: false,
         nextOpenTime: nextOpenDate
       };
-      restaurantService.getRestaurantHours.mockResolvedValue(closedHours);
+      restaurantService.getRestaurantHours.mockResolvedValue(closedHours as any);
 
       // Act & Assert
       await expect(service.assertOpenForOrders()).rejects.toThrow(BadRequestException);
-      await expect(service.assertOpenForOrders()).rejects.toThrow(
-        expect.stringContaining('Cerrado. Próxima apertura:')
-      );
+      await expect(service.assertOpenForOrders()).rejects.toThrow('Cerrado. Próxima apertura:');
     });
 
     it('debería bloquear pedidos en día especial cerrado', async () => {
@@ -131,7 +129,7 @@ describe('ScheduleService Integration - Order Blocking', () => {
         isOpenNow: false,
         nextOpenTime: new Date('2026-05-06T09:00:00Z')
       };
-      restaurantService.getRestaurantHours.mockResolvedValue(closedSpecialHours);
+      restaurantService.getRestaurantHours.mockResolvedValue(closedSpecialHours as any);
 
       // Act & Assert
       await expect(service.assertOpenForOrders()).rejects.toThrow(BadRequestException);
@@ -145,7 +143,7 @@ describe('ScheduleService Integration - Order Blocking', () => {
         isOpenNow: true,
         nextCloseTime: new Date('2026-12-25T16:00:00Z')
       };
-      restaurantService.getRestaurantHours.mockResolvedValue(specialOpenHours);
+      restaurantService.getRestaurantHours.mockResolvedValue(specialOpenHours as any);
 
       // Act
       const result = await service.assertOpenForOrders();
@@ -165,7 +163,7 @@ describe('ScheduleService Integration - Order Blocking', () => {
         isOpenNow: true,
         nextCloseTime: new Date('2026-05-05T14:00:00Z')
       };
-      restaurantService.getRestaurantHours.mockResolvedValue(publicHours);
+      restaurantService.getRestaurantHours.mockResolvedValue(publicHours as any);
 
       // Act
       const result = await service.getPublicSchedule();
@@ -179,9 +177,9 @@ describe('ScheduleService Integration - Order Blocking', () => {
   describe('getAdminSchedule', () => {
     it('debería obtener horario completo para admin', async () => {
       // Arrange
-      scheduleRepository.findAllRegularSchedules.mockResolvedValue([mockScheduleWindow]);
-      scheduleRepository.findAllSpecialSchedules.mockResolvedValue([mockSpecialSchedule]);
-      restaurantService.getCurrentStatus.mockResolvedValue({ status: 'OPEN', message: 'Operación normal' });
+      scheduleRepository.findAllRegularSchedules.mockResolvedValue([mockScheduleWindow] as any);
+      scheduleRepository.findAllSpecialSchedules.mockResolvedValue([mockSpecialSchedule] as any);
+      restaurantService.getCurrentStatus.mockResolvedValue({ status: 'OPEN', message: 'Operación normal' } as any);
 
       // Act
       const result = await service.getAdminSchedule();
@@ -210,13 +208,11 @@ describe('ScheduleService Integration - Order Blocking', () => {
         isOpenNow: false,
         nextOpenTime: new Date('2026-05-05T09:00:00Z')
       };
-      restaurantService.getRestaurantHours.mockResolvedValue(closedHours);
+      restaurantService.getRestaurantHours.mockResolvedValue(closedHours as any);
 
       // Act & Assert
       await expect(service.assertOpenForOrders()).rejects.toThrow(BadRequestException);
-      await expect(service.assertOpenForOrders()).rejects.toThrow(
-        expect.stringContaining('Próxima apertura')
-      );
+      await expect(service.assertOpenForOrders()).rejects.toThrow('Próxima apertura');
     });
 
     it('debería bloquear pedidos a las 3pm cuando cierra a las 2pm', async () => {
@@ -230,7 +226,7 @@ describe('ScheduleService Integration - Order Blocking', () => {
         isOpenNow: false,
         nextOpenTime: new Date('2026-05-06T09:00:00Z')
       };
-      restaurantService.getRestaurantHours.mockResolvedValue(afterHours);
+      restaurantService.getRestaurantHours.mockResolvedValue(afterHours as any);
 
       // Act & Assert
       await expect(service.assertOpenForOrders()).rejects.toThrow(BadRequestException);
@@ -247,7 +243,7 @@ describe('ScheduleService Integration - Order Blocking', () => {
         isOpenNow: true,
         nextCloseTime: new Date('2026-05-05T14:00:00Z')
       };
-      restaurantService.getRestaurantHours.mockResolvedValue(lunchHours);
+      restaurantService.getRestaurantHours.mockResolvedValue(lunchHours as any);
 
       // Act
       const result = await service.assertOpenForOrders();

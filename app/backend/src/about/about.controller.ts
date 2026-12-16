@@ -1,5 +1,7 @@
+import { Public } from '../common/decorators/auth.decorators';
 import { Controller, Get } from '@nestjs/common';
 
+@Public()
 @Controller('about')
 export class AboutController {
   @Get('data')

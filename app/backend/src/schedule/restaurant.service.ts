@@ -1,18 +1,13 @@
+import { ScheduleWindow, SpecialSchedule } from '@prisma/client';
+import { IRestaurantHours } from './types';
 /**
  * RESTAURANT SERVICE
  * Lógica de negocio para horarios, estado y disponibilidad del restaurante
  * NÚCLEO DE FASE 2
  */
 
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { ScheduleRepository } from './schedule.repository';
-import { RestaurantClosedException, OrderTooLateException } from '../common/exceptions/app.exception';
-import {
-  IRestaurantHours,
-  IScheduleWindow,
-  ISpecialSchedule,
-} from '../../../shared/interfaces';
-import { ShiftType } from '../../../shared/enums';
 
 interface TimeRange {
   openTime: Date;
@@ -136,9 +131,7 @@ export class RestaurantService {
         ? `Restaurante cerrado. Abrimos el ${hoursInfo.nextOpenTime.toLocaleString('es-ES')}`
         : 'Restaurante cerrado. Sin horario disponible';
 
-      throw new RestaurantClosedException(msg, {
-        nextOpenTime: hoursInfo.nextOpenTime,
-      });
+      throw new BadRequestException(msg);
     }
 
     // Verificar si hay tiempo mínimo antes del cierre
@@ -148,13 +141,7 @@ export class RestaurantService {
       );
 
       if (minutesUntilClose < this.MINIMUM_ADVANCE_TIME_MINUTES) {
-        throw new OrderTooLateException(
-          hoursInfo.nextCloseTime,
-          this.MINIMUM_ADVANCE_TIME_MINUTES,
-          {
-            minutesUntilClose,
-          },
-        );
+        throw new BadRequestException('Es demasiado tarde para pedir: la cocina está a punto de cerrar');
       }
     }
   }
@@ -192,8 +179,8 @@ export class RestaurantService {
    */
   private getNextOpening(
     now: Date,
-    regularSchedules: IScheduleWindow[],
-    specialSchedules: ISpecialSchedule[],
+    regularSchedules: ScheduleWindow[],
+    specialSchedules: SpecialSchedule[],
   ): Date | undefined {
     let searchDate = new Date(now);
     searchDate.setHours(0, 0, 0, 0);
@@ -244,8 +231,8 @@ export class RestaurantService {
    */
   private getNextOpeningAfterToday(
     now: Date,
-    regularSchedules: IScheduleWindow[],
-    specialSchedules: ISpecialSchedule[],
+    regularSchedules: ScheduleWindow[],
+    specialSchedules: SpecialSchedule[],
   ): Date | undefined {
     let searchDate = new Date(now);
     searchDate.setDate(searchDate.getDate() + 1);

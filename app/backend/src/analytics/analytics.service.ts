@@ -1,6 +1,7 @@
+import { publicUserSelect } from '../common/utils';
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { ReportPeriod } from '../../../../shared/enums';
+import { ReportPeriod } from '../common/enums';
 
 @Injectable()
 export class AnalyticsService {
@@ -62,7 +63,7 @@ export class AnalyticsService {
             product: true
           }
         },
-        user: true
+        user: { select: publicUserSelect }
       },
       orderBy: {
         createdAt: 'desc'
@@ -370,7 +371,7 @@ export class AnalyticsService {
         paymentStatus: 'SUCCEEDED'
       },
       include: {
-        user: true
+        user: { select: publicUserSelect }
       }
     });
 
@@ -510,7 +511,7 @@ export class AnalyticsService {
       }
     });
 
-    const weeklyData = {};
+    const weeklyData: Record<number, Record<string, number>> = {};
     
     orders.forEach(order => {
       const week = this.getWeekNumber(new Date(order.createdAt));
@@ -576,7 +577,7 @@ export class AnalyticsService {
     return {
       count: orders.length,
       totalRefunded: orders.reduce((sum, order) => sum + order.total, 0),
-      refundRate: orders.length / (await this.getTotalOrders(dateFilter)) * 100
+      refundRate: (orders.length / Math.max(1, await this.getTotalOrders(dateFilter))) * 100
     };
   }
 
@@ -597,9 +598,7 @@ export class AnalyticsService {
 
     const totalRevenue = orders.reduce((sum, order) => sum + order.total, 0);
     const totalCost = orders.reduce((sum, order) => {
-      return sum + order.items.reduce((itemSum, item) => {
-        return itemSum + (item.product.cost || 0) * item.quantity;
-      }, 0);
+      return sum; // no se guarda el coste de los productos
     }, 0);
 
     const profit = totalRevenue - totalCost;
@@ -630,6 +629,26 @@ export class AnalyticsService {
       acc[month].orders++;
       return acc;
     }, {} as Record<string, any>);
+  }
+
+  /** Productos más pedidos (datos reales) para la portada. */
+  async getPopularProducts() {
+    const rows = await this.prisma.orderItem.groupBy({
+      by: ['productId'],
+      _count: { productId: true },
+      orderBy: { _count: { productId: 'desc' } },
+      take: 5,
+    });
+    const products = await this.prisma.product.findMany({
+      where: { id: { in: rows.map((r) => r.productId) }, active: true },
+    });
+    return rows.flatMap((row) => {
+      const p = products.find((x) => x.id === row.productId);
+      return p
+        ? [{ id: p.id, name: p.name, price: p.price, image: p.image, ordersCount: row._count.productId,
+             category: p.category, tags: ['popular'], available: p.stock > 0 }]
+        : [];
+    });
   }
 
   private getWeekNumber(date: Date) {

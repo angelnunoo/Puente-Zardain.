@@ -3,8 +3,10 @@ import { OrdersService } from './orders.service';
 import { OrdersRepository } from './orders.repository';
 import { EventBusService } from '../common/events/event-bus.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { ScheduleService } from '../schedule/schedule.service';
+import { ZardasService } from '../zardas/zardas.service';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { OrderStatus, PaymentMethod } from '../../../shared/enums';
+import { OrderStatus, PaymentMethod } from '../common/enums';
 
 const mockPrismaService = {
   order: {
@@ -33,6 +35,8 @@ describe('OrdersService', () => {
         { provide: PrismaService, useValue: mockPrismaService },
         { provide: OrdersRepository, useValue: mockOrdersRepository },
         { provide: EventBusService, useValue: mockEventBus },
+        { provide: ScheduleService, useValue: { assertOpenForOrders: jest.fn() } },
+        { provide: ZardasService, useValue: {} },
       ],
     }).compile();
 

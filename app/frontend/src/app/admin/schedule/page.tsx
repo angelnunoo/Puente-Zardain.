@@ -1,231 +1,115 @@
 'use client'
 
-import Link from 'next/link'
-import { useEffect, useState } from 'react'
-import { useAuth } from '../../../context/AuthContext'
+import { useState } from 'react'
+import AdminHead from '../../../components/AdminHead'
+import { ErrorBox, Loading } from '../../../components/States'
+import { useToast } from '../../../context/ToastContext'
+import { useLoad } from '../../../hooks/useLoad'
 import { scheduleApi } from '../../../lib/api'
-
-type ScheduleWindow = {
-  id: string
-  dayOfWeek: number
-  shift: number
-  openTime: string
-  closeTime: string
-  active: boolean
-  note?: string
-}
-
-type SpecialSchedule = {
-  id: string
-  date: string
-  openTime?: string
-  closeTime?: string
-  isClosed: boolean
-  note?: string
-}
+import { DAY_NAMES } from '../../../lib/format'
 
 export default function AdminSchedule() {
-  const { token } = useAuth()
-  const [windows, setWindows] = useState<ScheduleWindow[]>([])
-  const [specials, setSpecials] = useState<SpecialSchedule[]>([])
-  const [loading, setLoading] = useState(true)
-  const [message, setMessage] = useState<string | null>(null)
-  const [newWindow, setNewWindow] = useState({ dayOfWeek: 1, shift: 1, openTime: '09:00', closeTime: '14:00', note: '' })
-  const [newSpecial, setNewSpecial] = useState({ date: '', isClosed: false, openTime: '09:00', closeTime: '14:00', note: '' })
+  const { data, error, reload } = useLoad(scheduleApi.admin)
+  const [closed, setClosed] = useState(true)
+  const toast = useToast()
 
-  const dayNames = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
-
-  const loadSchedule = async () => {
+  const run = async (action: () => Promise<unknown>) => {
     try {
-      if (!token) return
-      setLoading(true)
-      const data = await scheduleApi.getAdminSchedule(token)
-      setWindows(data.windows || [])
-      setSpecials(data.specials || [])
-      setLoading(false)
-    } catch (err: any) {
-      setLoading(false)
-      setMessage(err.message || 'No se pudo cargar el horario')
+      await action()
+      toast('Horario guardado')
+      await reload()
+    } catch (e) {
+      toast((e as Error).message, 'error')
     }
   }
 
-  useEffect(() => {
-    loadSchedule()
-  }, [token])
-
-  const handleCreateWindow = async () => {
-    try {
-      if (!token) return
-      await scheduleApi.createWindow(token, newWindow)
-      setMessage('Ventana creada correctamente')
-      loadSchedule()
-    } catch (err: any) {
-      setMessage(err.message || 'Error al crear ventana')
-    }
+  const addWindow = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    const f = new FormData(e.currentTarget)
+    run(() =>
+      scheduleApi.createWindow({
+        dayOfWeek: Number(f.get('day')),
+        shift: Number(f.get('shift')),
+        openTime: String(f.get('open')),
+        closeTime: String(f.get('close')),
+        active: true,
+      }),
+    )
   }
 
-  const handleCreateSpecial = async () => {
-    try {
-      if (!token) return
-      await scheduleApi.createSpecial(token, newSpecial)
-      setMessage('Horario especial creado correctamente')
-      loadSchedule()
-    } catch (err: any) {
-      setMessage(err.message || 'Error al crear especial')
-    }
-  }
-
-  const handleToggleWindow = async (id: string, active: boolean) => {
-    try {
-      if (!token) return
-      await scheduleApi.updateWindow(token, id, { active: !active })
-      loadSchedule()
-    } catch (err: any) {
-      setMessage(err.message || 'Error al actualizar ventana')
-    }
-  }
-
-  const handleDeleteWindow = async (id: string) => {
-    try {
-      if (!token) return
-      await scheduleApi.deleteWindow(token, id)
-      loadSchedule()
-    } catch (err: any) {
-      setMessage(err.message || 'Error al eliminar ventana')
-    }
-  }
-
-  const handleDeleteSpecial = async (id: string) => {
-    try {
-      if (!token) return
-      await scheduleApi.deleteSpecial(token, id)
-      loadSchedule()
-    } catch (err: any) {
-      setMessage(err.message || 'Error al eliminar especial')
-    }
+  const addSpecial = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    const f = new FormData(e.currentTarget)
+    const note = String(f.get('note')).trim()
+    run(() =>
+      scheduleApi.createSpecial({
+        date: String(f.get('date')),
+        isClosed: closed,
+        ...(closed ? {} : { openTime: String(f.get('open')), closeTime: String(f.get('close')) }),
+        ...(note ? { note } : {}),
+      }),
+    )
   }
 
   return (
-    <div className="p-4 space-y-6">
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold">Administrar Horarios</h1>
-          <p className="text-sm text-gray-600">Añade ventanas de apertura y días especiales para controlar el servicio.</p>
+    <>
+      <AdminHead title="Horarios" />
+      {error && <ErrorBox message={error} onRetry={reload} />}
+      {!data ? (
+        !error && <Loading />
+      ) : (
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+          <section className="card min-w-0 p-5">
+            <h2 className="text-xl font-bold">Semana</h2>
+            <ul className="my-3 divide-y divide-line">
+              {!data.regular.length && <li className="py-2 text-muted">Sin turnos configurados.</li>}
+              {data.regular.map((w) => (
+                <li key={w.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                  <span>
+                    <strong>{DAY_NAMES[w.dayOfWeek]}</strong> · {w.shift === 1 ? 'Comida' : 'Cena'} · {w.openTime}–{w.closeTime}
+                    {!w.active && <em className="text-muted"> (pausado)</em>}
+                  </span>
+                  <span className="flex gap-1">
+                    <button type="button" className="btn btn-soft" onClick={() => run(() => scheduleApi.updateWindow(w.id, { active: !w.active }))}>{w.active ? 'Pausar' : 'Activar'}</button>
+                    <button type="button" className="btn text-brick" onClick={() => window.confirm('¿Borrar este turno?') && run(() => scheduleApi.deleteWindow(w.id))}>Borrar</button>
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <form onSubmit={addWindow} className="grid grid-cols-2 gap-3 border-t border-line pt-3">
+              <label className="label">Día<select className="input mt-1" name="day">{DAY_NAMES.map((d, i) => <option key={d} value={i}>{d}</option>)}</select></label>
+              <label className="label">Turno<select className="input mt-1" name="shift"><option value={1}>Comida</option><option value={2}>Cena</option></select></label>
+              <label className="label">Abre<input className="input mt-1" type="time" name="open" required /></label>
+              <label className="label">Cierra<input className="input mt-1" type="time" name="close" required /></label>
+              <button className="btn btn-brick col-span-2">Añadir turno</button>
+            </form>
+          </section>
+          <section className="card min-w-0 p-5">
+            <h2 className="text-xl font-bold">Fechas especiales</h2>
+            <ul className="my-3 divide-y divide-line">
+              {!data.special.length && <li className="py-2 text-muted">No hay fechas especiales.</li>}
+              {data.special.map((s) => (
+                <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                  <span><strong>{new Date(s.date).toLocaleDateString('es-ES', { timeZone: 'UTC' })}</strong> · {s.isClosed ? 'Cerrado' : `${s.openTime}–${s.closeTime}`} {s.note}</span>
+                  <button type="button" className="btn text-brick" onClick={() => window.confirm('¿Borrar esta fecha?') && run(() => scheduleApi.deleteSpecial(s.id))}>Borrar</button>
+                </li>
+              ))}
+            </ul>
+            <form onSubmit={addSpecial} className="grid grid-cols-2 gap-3 border-t border-line pt-3">
+              <label className="label col-span-2">Fecha<input className="input mt-1" type="date" name="date" required /></label>
+              <label className="col-span-2 flex min-h-[40px] items-center gap-2 font-bold"><input type="checkbox" className="h-5 w-5" checked={closed} onChange={(e) => setClosed(e.target.checked)} />Cerrado todo el día</label>
+              {!closed && (
+                <>
+                  <label className="label">Abre<input className="input mt-1" type="time" name="open" required /></label>
+                  <label className="label">Cierra<input className="input mt-1" type="time" name="close" required /></label>
+                </>
+              )}
+              <label className="label col-span-2">Nota<input className="input mt-1" name="note" /></label>
+              <button className="btn btn-brick col-span-2">Añadir fecha</button>
+            </form>
+          </section>
         </div>
-        <Link href="/admin" className="rounded bg-gray-800 px-4 py-2 text-white">Volver al panel</Link>
-      </div>
-
-      {message ? <div className="rounded border border-yellow-300 bg-yellow-50 p-3 text-sm text-yellow-900">{message}</div> : null}
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <section className="rounded border border-gray-200 bg-white p-4 shadow-sm">
-          <h2 className="text-lg font-semibold mb-3">Ventanas de horario</h2>
-          {loading ? <p>Cargando...</p> : (
-            windows.length ? (
-              <div className="space-y-3">
-                {windows.map((window) => (
-                  <div key={window.id} className="rounded border border-gray-100 p-3">
-                    <div className="flex items-center justify-between text-sm text-gray-700">
-                      <div>
-                        <p><strong>{dayNames[window.dayOfWeek]}</strong> · Turno {window.shift}</p>
-                        <p>{window.openTime} - {window.closeTime}</p>
-                        <p>{window.note}</p>
-                      </div>
-                      <div className="flex gap-2">
-                        <button onClick={() => handleToggleWindow(window.id, window.active)} className="rounded bg-blue-600 px-3 py-1 text-white">{window.active ? 'Desactivar' : 'Activar'}</button>
-                        <button onClick={() => handleDeleteWindow(window.id)} className="rounded bg-red-600 px-3 py-1 text-white">Eliminar</button>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : <p className="text-sm text-gray-500">No hay ventanas configuradas.</p>
-          )}
-
-          <div className="mt-6 space-y-3 rounded border border-dashed border-gray-200 p-4">
-            <h3 className="font-semibold">Nueva ventana</h3>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="text-sm">
-                Día
-                <select className="mt-1 w-full rounded border p-2" value={newWindow.dayOfWeek} onChange={(event) => setNewWindow({ ...newWindow, dayOfWeek: Number(event.target.value) })}>
-                  {dayNames.map((name, index) => (
-                    <option key={index} value={index}>{name}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="text-sm">
-                Turno
-                <input type="number" className="mt-1 w-full rounded border p-2" value={newWindow.shift} onChange={(event) => setNewWindow({ ...newWindow, shift: Number(event.target.value) })} min={1} />
-              </label>
-              <label className="text-sm">
-                Apertura
-                <input type="time" className="mt-1 w-full rounded border p-2" value={newWindow.openTime} onChange={(event) => setNewWindow({ ...newWindow, openTime: event.target.value })} />
-              </label>
-              <label className="text-sm">
-                Cierre
-                <input type="time" className="mt-1 w-full rounded border p-2" value={newWindow.closeTime} onChange={(event) => setNewWindow({ ...newWindow, closeTime: event.target.value })} />
-              </label>
-            </div>
-            <label className="text-sm block">
-              Nota
-              <input type="text" className="mt-1 w-full rounded border p-2" value={newWindow.note} onChange={(event) => setNewWindow({ ...newWindow, note: event.target.value })} />
-            </label>
-            <button onClick={handleCreateWindow} className="rounded bg-green-600 px-4 py-2 text-white">Guardar ventana</button>
-          </div>
-        </section>
-
-        <section className="rounded border border-gray-200 bg-white p-4 shadow-sm">
-          <h2 className="text-lg font-semibold mb-3">Días especiales</h2>
-          {loading ? <p>Cargando...</p> : (
-            specials.length ? (
-              <div className="space-y-3">
-                {specials.map((special) => (
-                  <div key={special.id} className="rounded border border-gray-100 p-3">
-                    <div className="flex items-center justify-between text-sm text-gray-700">
-                      <div>
-                        <p><strong>{special.date}</strong> · {special.isClosed ? 'Cerrado' : `${special.openTime} - ${special.closeTime}`}</p>
-                        <p>{special.note}</p>
-                      </div>
-                      <button onClick={() => handleDeleteSpecial(special.id)} className="rounded bg-red-600 px-3 py-1 text-white">Eliminar</button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : <p className="text-sm text-gray-500">No hay fechas especiales registradas.</p>
-          )}
-
-          <div className="mt-6 space-y-3 rounded border border-dashed border-gray-200 p-4">
-            <h3 className="font-semibold">Nuevo día especial</h3>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="text-sm">
-                Fecha
-                <input type="date" className="mt-1 w-full rounded border p-2" value={newSpecial.date} onChange={(event) => setNewSpecial({ ...newSpecial, date: event.target.value })} />
-              </label>
-              <label className="text-sm flex items-center gap-2">
-                <input type="checkbox" checked={newSpecial.isClosed} onChange={(event) => setNewSpecial({ ...newSpecial, isClosed: event.target.checked })} />
-                Día cerrado
-              </label>
-            </div>
-            {!newSpecial.isClosed && (
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="text-sm">
-                  Apertura
-                  <input type="time" className="mt-1 w-full rounded border p-2" value={newSpecial.openTime} onChange={(event) => setNewSpecial({ ...newSpecial, openTime: event.target.value })} />
-                </label>
-                <label className="text-sm">
-                  Cierre
-                  <input type="time" className="mt-1 w-full rounded border p-2" value={newSpecial.closeTime} onChange={(event) => setNewSpecial({ ...newSpecial, closeTime: event.target.value })} />
-                </label>
-              </div>
-            )}
-            <label className="text-sm block">
-              Nota
-              <input type="text" className="mt-1 w-full rounded border p-2" value={newSpecial.note} onChange={(event) => setNewSpecial({ ...newSpecial, note: event.target.value })} />
-            </label>
-            <button onClick={handleCreateSpecial} className="rounded bg-green-600 px-4 py-2 text-white">Guardar especial</button>
-          </div>
-        </section>
-      </div>
-    </div>
+      )}
+    </>
   )
 }

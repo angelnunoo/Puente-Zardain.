@@ -1,6 +1,7 @@
+import { HttpException } from '@nestjs/common';
 import { Injectable, BadRequestException, NotFoundException, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { CreateProductDto, UpdateProductDto } from '../../../shared/dtos';
+import { CreateProductDto, UpdateProductDto } from './dto';
 import { Product } from '@prisma/client';
 
 @Injectable()
@@ -75,8 +76,9 @@ export class ProductsService {
       this.logger.log(`Producto creado exitosamente: ${product.id}`);
       return product;
     } catch (error) {
-      this.logger.error(`Error creando producto: ${error.message}`);
-      throw new BadRequestException(`Error al crear producto: ${error.message}`);
+      this.logger.error('Error creando producto');
+      if (error instanceof HttpException) throw error;
+      throw new BadRequestException('Error al crear producto');
     }
   }
 
@@ -110,8 +112,9 @@ export class ProductsService {
       this.logger.log(`Producto actualizado exitosamente: ${id}`);
       return product;
     } catch (error) {
-      this.logger.error(`Error actualizando producto: ${error.message}`);
-      throw new BadRequestException(`Error al actualizar producto: ${error.message}`);
+      this.logger.error('Error actualizando producto');
+      if (error instanceof HttpException) throw error;
+      throw new BadRequestException('Error al actualizar producto');
     }
   }
 
@@ -132,8 +135,9 @@ export class ProductsService {
       this.logger.log(`Stock actualizado: ${id} -> ${stock}`);
       return product;
     } catch (error) {
-      this.logger.error(`Error actualizando stock: ${error.message}`);
-      throw new BadRequestException(`Error al actualizar stock: ${error.message}`);
+      this.logger.error('Error actualizando stock');
+      if (error instanceof HttpException) throw error;
+      throw new BadRequestException('Error al actualizar stock');
     }
   }
 
@@ -158,8 +162,9 @@ export class ProductsService {
       this.logger.log(`Producto ${id} ahora está ${product.active ? 'activo' : 'inactivo'}`);
       return product;
     } catch (error) {
-      this.logger.error(`Error cambiando estado activo: ${error.message}`);
-      throw new BadRequestException(`Error al cambiar estado activo: ${error.message}`);
+      this.logger.error('Error cambiando estado activo');
+      if (error instanceof HttpException) throw error;
+      throw new BadRequestException('Error al cambiar estado activo');
     }
   }
 
@@ -186,8 +191,9 @@ export class ProductsService {
       this.logger.log(`Producto eliminado exitosamente: ${id}`);
       return product;
     } catch (error) {
-      this.logger.error(`Error eliminando producto: ${error.message}`);
-      throw new BadRequestException(`Error al eliminar producto: ${error.message}`);
+      this.logger.error('Error eliminando producto');
+      if (error instanceof HttpException) throw error;
+      throw new BadRequestException('Error al eliminar producto');
     }
   }
 

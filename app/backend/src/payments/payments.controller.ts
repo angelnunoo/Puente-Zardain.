@@ -1,93 +1,88 @@
-import { 
-  BadRequestException, 
-  Body, 
-  Controller, 
-  Headers, 
-  InternalServerErrorException, 
-  Post, 
-  Get, 
-  Req, 
-  UseGuards,
-  Param,
-  Query,
-  HttpStatus,
-  HttpCode
+import {
+  BadRequestException, Body, Controller, Get, Headers, HttpCode, HttpStatus, Param, Post, Query, Req,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { PaymentsService } from './payments.service';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/guards/roles.decorator';
-import { Role, PaymentMethod } from '../../../shared/enums';
+import { Public } from '../common/decorators/auth.decorators';
+import { Role } from '../common/enums';
+import { parseDate } from '../common/utils';
+import { OrderIdDto, RefundDto } from './dto';
 
 @Controller('payments')
 export class PaymentsController {
   constructor(private readonly paymentsService: PaymentsService) {}
 
   @Get('methods')
-  @UseGuards(JwtAuthGuard)
-  async getAvailablePaymentMethods(@Query('amount') amount: string) {
-    const orderAmount = amount ? parseFloat(amount) : 0;
-    return this.paymentsService.getAvailablePaymentMethods(orderAmount);
+  getAvailablePaymentMethods(@Query('amount') amount?: string) {
+    return this.paymentsService.getAvailablePaymentMethods(Number(amount) || 0);
+  }
+
+  @Get('methods/fees')
+  getPaymentFees() {
+    return {
+      CARD: { fee: 0.029, fixed: 0.25, description: '2.9% + €0.25' },
+      CASH: { fee: 0, fixed: 0, description: 'Sin comisión' },
+    };
+  }
+
+  @Post('stripe/intent')
+  createStripeIntent(@Body() body: OrderIdDto, @Req() req: any) {
+    return this.paymentsService.createPaymentIntent(body.orderId, req.user);
+  }
+
+  @Post('cash/process')
+  processCash(@Body() body: OrderIdDto, @Req() req: any) {
+    return this.paymentsService.processCashPayment(body.orderId, req.user);
+  }
+
+  @Post('paypal/create')
+  createPayPal() {
+    return this.paymentsService.notImplemented('PayPal');
+  }
+
+  @Post('bizum/create')
+  createBizum() {
+    return this.paymentsService.notImplemented('Bizum');
+  }
+
+  @Roles(Role.ADMIN)
+  @Post('refund')
+  refund(@Body() body: RefundDto) {
+    return this.paymentsService.refund(body.paymentIntentId);
   }
 
   @Post('invoices/generate/:orderId')
-  @UseGuards(JwtAuthGuard)
   @HttpCode(HttpStatus.CREATED)
-  async generateInvoice(@Param('orderId') orderId: string, @Req() req: any) {
-    return this.paymentsService.generateInvoice(orderId);
+  generateInvoice(@Param('orderId') orderId: string, @Req() req: any) {
+    return this.paymentsService.generateInvoice(orderId, req.user);
   }
 
   @Get('invoices')
-  @UseGuards(JwtAuthGuard)
-  async getInvoices(@Req() req: any) {
+  getInvoices(@Req() req: any) {
     return this.paymentsService.getInvoices(req.user.userId);
   }
-      throw new InternalServerErrorException('Stripe webhook secret not configured');
-    }
-    if (!signature) {
-      throw new BadRequestException('Missing Stripe signature header');
-    }
-    const event = this.paymentsService.constructEvent(req.body, signature, webhookSecret);
-    return this.paymentsService.handleWebhook(event);
+
+  @Get('invoices/:id')
+  getInvoice(@Param('id') id: string, @Req() req: any) {
+    return this.paymentsService.getInvoice(id, req.user);
   }
 
-  @Post('paypal/webhook')
-  async paypalWebhook(@Req() req: any) {
-    // Webhook para PayPal - implementar según documentación de PayPal
-    return { received: true, message: 'PayPal webhook endpoint - to be implemented' };
+  /** Público: la autenticidad la garantiza la firma de Stripe sobre el cuerpo sin procesar. */
+  @Public()
+  @Post('webhook')
+  @HttpCode(HttpStatus.OK)
+  stripeWebhook(@Req() req: any, @Headers('stripe-signature') signature?: string) {
+    const secret = process.env.STRIPE_WEBHOOK_SECRET;
+    if (!secret) throw new ServiceUnavailableException('Stripe webhook secret not configured');
+    if (!signature) throw new BadRequestException('Missing Stripe signature header');
+    if (!req.rawBody) throw new BadRequestException('Missing request body');
+    return this.paymentsService.handleWebhook(this.paymentsService.constructEvent(req.rawBody, signature, secret));
   }
 
-  @Post('bizum/webhook')
-  async bizumWebhook(@Req() req: any) {
-    // Webhook para Bizum - implementar según documentación de Bizum
-    return { received: true, message: 'Bizum webhook endpoint - to be implemented' };
-  }
-
-  // ==================== MÉTRICAS ====================
-
-  @Get('stats')
-  @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.ADMIN)
-  async getPaymentStats(
-    @Query('startDate') startDate?: string,
-    @Query('endDate') endDate?: string
-  ) {
-    const start = startDate ? new Date(startDate) : undefined;
-    const end = endDate ? new Date(endDate) : undefined;
-    return this.paymentsService.getPaymentStats(start, end);
-  }
-
-  // ==================== UTILIDADES ====================
-
-  @Get('methods/fees')
-  @UseGuards(JwtAuthGuard)
-  async getPaymentFees() {
-    // Devuelve información de comisiones para cada método
-    return {
-      CARD: { fee: 0.029, fixed: 0.25, description: '2.9% + €0.25' },
-      PAYPAL: { fee: 0.034, fixed: 0, description: '3.4%' },
-      BIZUM: { fee: 0.015, fixed: 0, description: '1.5%' },
-      CASH: { fee: 0, fixed: 0, description: 'Sin comisión' },
-    };
+  @Get('stats')
+  getPaymentStats(@Query('startDate') startDate?: string, @Query('endDate') endDate?: string) {
+    return this.paymentsService.getPaymentStats(parseDate(startDate), parseDate(endDate));
   }
 }

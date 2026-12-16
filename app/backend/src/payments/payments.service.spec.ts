@@ -1,7 +1,7 @@
 import { PaymentsService } from './payments.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { EventBusService } from '../common/events/event-bus.service';
-import { OrderStatus, PaymentMethod, Role } from '../../../shared/enums';
+import { OrderStatus, PaymentMethod, Role } from '../common/enums';
 
 const mockPrismaService = {
   order: {

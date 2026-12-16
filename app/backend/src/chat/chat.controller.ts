@@ -1,18 +1,15 @@
-import { Controller, Get, Param, UseGuards } from '@nestjs/common';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { Controller, Get, Param, Req } from '@nestjs/common';
 import { ChatService } from './chat.service';
 
 @Controller('chat')
 export class ChatController {
-  constructor(private readonly chatService: ChatService) {}
+  constructor(private chatService: ChatService) {}
 
-  @UseGuards(JwtAuthGuard)
   @Get('history/:orderId')
-  getHistory(@Param('orderId') orderId: string) {
-    return this.chatService.getMessages(orderId);
+  getHistory(@Param('orderId') orderId: string, @Req() req: any) {
+    return this.chatService.getMessages(orderId, req.user);
   }
 
-  @UseGuards(JwtAuthGuard)
   @Get('quick-replies')
   getQuickReplies() {
     return this.chatService.getQuickReplies();
